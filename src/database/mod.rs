@@ -8,9 +8,7 @@ pub mod transaction;
 use crate::config::StoreConfig;
 use crate::database::connection::DatabaseConnection;
 use crate::database::migrations::MigrationManager;
-use crate::database::transaction::TransactionExt;
 use crate::error::{Error, Result};
-use crate::repositories::RepositoryAccess;
 
 /// High-level database interface.
 #[derive(Clone)]
@@ -125,32 +123,6 @@ impl Database {
         F: FnOnce(&mut rusqlite::Connection) -> Result<T>,
     {
         self.connection.with_connection_mut(f)
-    }
-}
-
-impl RepositoryAccess for Database {
-    fn investigations(&self) -> &crate::repositories::investigations::InvestigationRepository {
-        crate::repositories::investigations::InvestigationRepository::new(self)
-    }
-
-    fn entities(&self) -> &crate::repositories::entities::EntityRepository {
-        crate::repositories::entities::EntityRepository::new(self)
-    }
-
-    fn relationships(&self) -> &crate::repositories::relationships::RelationshipRepository {
-        crate::repositories::relationships::RelationshipRepository::new(self)
-    }
-
-    fn observations(&self) -> &crate::repositories::observations::ObservationRepository {
-        crate::repositories::observations::ObservationRepository::new(self)
-    }
-
-    fn sources(&self) -> &crate::repositories::sources::SourceRepository {
-        crate::repositories::sources::SourceRepository::new(self)
-    }
-
-    fn evidence(&self) -> &crate::repositories::evidence::EvidenceRepository {
-        crate::repositories::evidence::EvidenceRepository::new(self)
     }
 }
 

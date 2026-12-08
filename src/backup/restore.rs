@@ -4,6 +4,7 @@ use crate::config::{BackupConfig, StoreConfig};
 use crate::database::Database;
 use crate::error::{Error, Result};
 use crate::evidence::EvidenceManager;
+use crate::repositories::{RepositoryAccess, investigations};
 use mcore::types::identifiers::{InvestigationId, SourceId};
 use std::path::Path;
 use std::fs;
@@ -17,7 +18,7 @@ pub fn restore_investigation(
 ) -> Result<InvestigationId> {
     // Read investigation metadata
     let inv_json = fs::read_to_string(input_dir.join("investigation.json"))?;
-    let investigation: mstore::repositories::investigations::Investigation = serde_json::from_str(&inv_json)?;
+    let investigation: investigations::Investigation = serde_json::from_str(&inv_json)?;
 
     // Check if exists
     if !overwrite && db.investigations().exists(&investigation.id)? {

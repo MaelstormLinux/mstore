@@ -2,7 +2,6 @@
 
 use mcore::error::Error as McoreError;
 use rusqlite::Error as RusqliteError;
-use std::fmt;
 use std::io;
 use thiserror::Error;
 use walkdir::Error as WalkdirError;
@@ -150,12 +149,6 @@ impl Error {
     /// Create an internal error.
     pub fn internal(msg: impl Into<String>) -> Self {
         Self::Internal(msg.into())
-    }
-}
-
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}", self)
     }
 }
 

@@ -7,7 +7,7 @@ use rusqlite::Connection;
 use std::collections::HashMap;
 
 /// Migration trait for versioned schema changes.
-pub trait Migration {
+pub trait Migration: Clone {
     /// Get the version this migration upgrades to.
     fn version(&self) -> u32;
 
@@ -24,6 +24,7 @@ pub trait Migration {
 }
 
 /// Migration manager for handling schema upgrades.
+#[derive(Clone)]
 pub struct MigrationManager {
     migrations: HashMap<u32, Box<dyn Migration>>,
 }
@@ -50,7 +51,8 @@ impl MigrationManager {
 
     /// Run pending migrations up to the current schema version.
     pub fn migrate(&self, db: &DatabaseConnection) -> Result<()> {
-        let current_version = get_schema_version(&db.with_connection(|c| Ok(c.clone()))?)?;
+        let conn = db.with_connection(|c| Ok(c.clone()))?;
+        let current_version = get_schema_version(&conn)?;
         let target_version = SCHEMA_VERSION;
 
         if current_version >= target_version {
@@ -77,7 +79,8 @@ impl MigrationManager {
 
     /// Rollback to a specific version.
     pub fn rollback_to(&self, db: &DatabaseConnection, target_version: u32) -> Result<()> {
-        let current_version = get_schema_version(&db.with_connection(|c| Ok(c.clone()))?)?;
+        let conn = db.with_connection(|c| Ok(c.clone()))?;
+        let current_version = get_schema_version(&conn)?;
 
         if target_version >= current_version {
             return Err(Error::migration("target version must be less than current version"));
@@ -106,8 +109,17 @@ impl MigrationManager {
 
     /// Check if migrations are needed.
     pub fn needs_migration(&self, db: &DatabaseConnection) -> Result<bool> {
-        let current_version = get_schema_version(&db.with_connection(|c| Ok(c.clone()))?)?;
+        let conn = db.with_connection(|c| Ok(c.clone()))?;
+        let current_version = get_schema_version(&conn)?;
         Ok(current_version < SCHEMA_VERSION)
+    }
+}
+
+impl Clone for MigrationManager {
+    fn clone(&self) -> Self {
+        Self {
+            migrations: self.migrations.iter().map(|(k, v)| (*k, v.clone())).collect(),
+        }
     }
 }
 
@@ -123,6 +135,7 @@ impl Default for MigrationManager {
 }
 
 /// Example migration structure for future use.
+#[derive(Clone)]
 pub struct MigrationTemplate {
     version: u32,
     description: &'static str,
@@ -167,6 +180,7 @@ impl Migration for MigrationTemplate {
 }
 
 /// Migration to add full-text search support.
+#[derive(Clone)]
 pub struct MigrationAddFts;
 
 impl Migration for MigrationAddFts {
@@ -316,6 +330,7 @@ impl Migration for MigrationAddFts {
 }
 
 /// Migration to add audit log table.
+#[derive(Clone)]
 pub struct MigrationAddAuditLog;
 
 impl Migration for MigrationAddAuditLog {

@@ -80,6 +80,7 @@ impl Hasher for Sha512Hasher {
 pub struct StreamingHasher {
     hasher: Box<dyn Hasher>,
     bytes_processed: u64,
+    algorithm: HashAlgorithm,
 }
 
 impl StreamingHasher {
@@ -88,6 +89,7 @@ impl StreamingHasher {
         Self {
             hasher: create_hasher(algorithm),
             bytes_processed: 0,
+            algorithm,
         }
     }
 
@@ -100,29 +102,13 @@ impl StreamingHasher {
     /// Finalize and return the hash.
     pub fn finalize(self) -> IntegrityHash {
         let hash_bytes = self.hasher.finalize();
-        IntegrityHash::from_bytes(
-            match self.hasher_type() {
-                HasherType::Sha256 => HashAlgorithm::Sha256,
-                HasherType::Sha512 => HashAlgorithm::Sha512,
-            },
-            hash_bytes,
-        ).expect("hash length should match")
+        IntegrityHash::from_bytes(self.algorithm, hash_bytes).expect("hash length should match")
     }
 
     /// Get bytes processed.
     pub fn bytes_processed(&self) -> u64 {
         self.bytes_processed
     }
-
-    fn hasher_type(&self) -> HasherType {
-        // This is a simplification - in practice you'd track the type
-        HasherType::Sha256
-    }
-}
-
-enum HasherType {
-    Sha256,
-    Sha512,
 }
 
 /// Hash a file in chunks, useful for progress reporting.

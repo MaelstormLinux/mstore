@@ -271,20 +271,20 @@ mod tests {
 
     #[test]
     fn test_validate_hex() {
-        assert!(validate_hex("a".repeat(64), 64).is_ok());
+        assert!(validate_hex(&"a".repeat(64), 64).is_ok());
         assert!(validate_hex("abc", 64).is_err());
-        assert!(validate_hex("g".repeat(64), 64).is_err());
+        assert!(validate_hex(&"g".repeat(64), 64).is_err());
     }
 
     #[test]
     fn test_validate_sha256() {
-        assert!(validate_sha256("a".repeat(64)).is_ok());
+        assert!(validate_sha256(&"a".repeat(64)).is_ok());
         assert!(validate_sha256("abc").is_err());
     }
 
     #[test]
     fn test_validate_sha512() {
-        assert!(validate_sha512("a".repeat(128)).is_ok());
+        assert!(validate_sha512(&"a".repeat(128)).is_ok());
         assert!(validate_sha512("abc").is_err());
     }
 

@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::io::{Read, Write};
 
 /// Evidence storage backend.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct EvidenceStorage {
     root_path: PathBuf,
     config: EvidenceConfig,

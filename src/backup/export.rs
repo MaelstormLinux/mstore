@@ -4,7 +4,7 @@ use crate::config::{BackupConfig, StoreConfig};
 use crate::database::Database;
 use crate::error::{Error, Result};
 use crate::evidence::EvidenceManager;
-use crate::repositories::{Pagination, SortOrder};
+use crate::repositories::{Pagination, SortOrder, RepositoryAccess};
 use mcore::types::identifiers::InvestigationId;
 use std::path::Path;
 use std::fs;

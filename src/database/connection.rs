@@ -8,7 +8,7 @@ use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 /// Database connection wrapper with configuration.
-#[derive(Clone, Debug)]
+#[derive(Debug)]
 pub struct DatabaseConnection {
     conn: Arc<Mutex<Connection>>,
     config: StoreConfig,
@@ -31,7 +31,7 @@ impl DatabaseConnection {
         Self::configure_connection(&conn, &config)?;
 
         // Initialize schema if needed
-        initialize_schema(&conn)?;
+        initialize_schema(&mut conn)?;
 
         // Verify schema compatibility
         if !crate::database::schema::check_schema_compatibility(&conn)? {
@@ -142,7 +142,7 @@ impl DatabaseConnection {
     /// Execute a function within a transaction.
     pub fn transaction<F, T>(&self, f: F) -> Result<T>
     where
-        F: FnOnce(&Connection) -> Result<T>,
+        F: FnOnce(&rusqlite::Transaction) -> Result<T>,
     {
         let mut conn = self.conn.lock().map_err(|_| Error::internal("connection lock poisoned"))?;
         let tx = conn.transaction()?;
@@ -154,10 +154,10 @@ impl DatabaseConnection {
     /// Execute a function within a read-only transaction.
     pub fn read_transaction<F, T>(&self, f: F) -> Result<T>
     where
-        F: FnOnce(&Connection) -> Result<T>,
+        F: FnOnce(&rusqlite::Transaction) -> Result<T>,
     {
         let conn = self.conn.lock().map_err(|_| Error::internal("connection lock poisoned"))?;
-        let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::ReadOnly)?;
+        let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Deferred)?;
         let result = f(&tx)?;
         tx.commit()?; // Read-only transaction commit is a no-op
         Ok(result)

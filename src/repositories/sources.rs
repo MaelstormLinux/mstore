@@ -377,7 +377,7 @@ fn row_to_source(row: &rusqlite::Row) -> Result<Source> {
     if let Value::Object(obj) = attributes_map {
         for (key, value) in obj {
             if let Some(attr_value) = json_to_attribute_value(&value) {
-                attributes.insert(key, Attribute::new(key, attr_value));
+                attributes.insert(key.clone(), Attribute::new(key, attr_value));
             }
         }
     }

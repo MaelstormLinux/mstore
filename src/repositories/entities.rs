@@ -423,11 +423,13 @@ fn row_to_entity(row: &rusqlite::Row) -> Result<Entity> {
     let updated_at = Timestamp::from_rfc3339(&updated_at_str).map_err(|e| Error::validation(e.to_string()))?;
     let schema_version = SchemaVersion::parse(&schema_version_str).map_err(|e| Error::validation(e.to_string()))?;
 
-    let source_ids: Vec<SourceId> = serde_json::from_str(&source_ids_json)
-        .map_err(|e| Error::validation(e.to_string()))?
-        .into_iter()
-        .map(|v| SourceId::from_str(v.as_str().unwrap_or("")))
-        .collect::<Result<Vec<_>, _>>()?;
+    let source_ids: Vec<SourceId> = {
+        let strings: Vec<String> = serde_json::from_str(&source_ids_json)
+            .map_err(|e| Error::validation(e.to_string()))?;
+        strings.into_iter()
+            .map(|s| SourceId::from_str(&s))
+            .collect::<Result<Vec<_>, _>>()?
+    };
 
     let attributes_map: serde_json::Value = serde_json::from_str(&attributes_json)
         .map_err(|e| Error::validation(e.to_string()))?;
@@ -436,7 +438,7 @@ fn row_to_entity(row: &rusqlite::Row) -> Result<Entity> {
     if let Value::Object(obj) = attributes_map {
         for (key, value) in obj {
             if let Some(attr_value) = json_to_attribute_value(&value) {
-                attributes.insert(key, Attribute::new(key, attr_value));
+                attributes.insert(key.clone(), Attribute::new(key, attr_value));
             }
         }
     }
