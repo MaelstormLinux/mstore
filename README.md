@@ -1,11 +1,12 @@
-# Maemstorm Storage Engine (mstore)
+# Maelstorm Storage Engine (mstore)
 
 [![Crates.io](https://img.shields.io/crates/v/mstore.svg)](https://crates.io/crates/mstore)
 [![Documentation](https://docs.rs/mstore/badge.svg)](https://docs.rs/mstore)
-[![License](https://img.shields.io/crates/l/mstore.svg)](https://github.com/maelstorm/mstore/blob/main/LICENSE)
+[![License](https://img.shields.io/crates/l/mstore.svg)](https://github.com/MaelstormLinux/mstore/blob/main/LICENSE)
 [![Rust](https://img.shields.io/badge/rust-1.75%2B-blue.svg)](https://www.rust-lang.org)
+[![CI](https://github.com/MaelstormLinux/mstore/actions/workflows/ci.yml/badge.svg)](https://github.com/MaelstormLinux/mstore/actions/workflows/ci.yml)
 
-**mstore** is the dedicated storage and persistence library for the Maemstorm ecosystem. It provides a reliable, modular, and extensible persistence layer for all Maemstorm applications including `mcore`, `mint`, `dart`, `echo`, `tide`, `sift`, `vera`, and `osir`.
+**mstore** is the dedicated storage and persistence library for the Maelstorm ecosystem. It provides a reliable, modular, and extensible persistence layer for all Maelstorm applications including `mcore`, `mint`, `dart`, `echo`, `tide`, `sift`, `vera`, and `osir`.
 
 ## Features
 

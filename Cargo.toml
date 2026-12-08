@@ -2,14 +2,14 @@
 name = "mstore"
 version = "0.1.0"
 edition = "2024"
-description = "Maemstorm Storage Engine - Dedicated storage and persistence library for the Maemstorm ecosystem"
+description = "Maelstorm Storage Engine - Dedicated storage and persistence library for the Maelstorm ecosystem"
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/maelstorm/mstore"
+repository = "https://github.com/MaelstormLinux/mstore"
 documentation = "https://docs.rs/mstore"
 readme = "README.md"
 categories = ["database", "osint", "forensics", "storage"]
 keywords = ["osint", "intelligence", "investigation", "evidence", "storage", "sqlite", "persistence"]
-authors = ["Maemstorm Contributors <contributors@maelstorm.org>"]
+authors = ["Maelstorm Contributors <contributors@maelstorm.org>"]
 include = [
     "src/**/*",
     "tests/**/*",
@@ -80,7 +80,7 @@ url = "2.5"
 flate2 = "1.0"
 tar = "0.4"
 
-# Maemstorm Core - path dependency for local development
+# Maelstorm Core - path dependency for local development
 mcore = { path = "../mcore", features = ["std"] }
 
 [dev-dependencies]

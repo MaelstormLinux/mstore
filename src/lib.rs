@@ -1,6 +1,6 @@
-//! Maemstorm Storage Engine (mstore) - Dedicated storage and persistence library for the Maemstorm ecosystem.
+//! Maelstorm Storage Engine (mstore) - Dedicated storage and persistence library for the Maelstorm ecosystem.
 //!
-//! This crate provides the storage layer for all Maemstorm applications, including:
+//! This crate provides the storage layer for all Maelstorm applications, including:
 //!
 //! - SQLite-based persistence for intelligence data (investigations, entities, relationships, observations, sources)
 //! - Filesystem-backed evidence storage with integrity verification

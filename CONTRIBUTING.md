@@ -4,7 +4,7 @@ Thank you for your interest in contributing to mstore! This document provides gu
 
 ## Code of Conduct
 
-This project adheres to the [Maemstorm Code of Conduct](CODE_OF_CONDUCT.md). By participating, you are expected to uphold this code.
+This project adheres to the [Maelstorm Code of Conduct](CODE_OF_CONDUCT.md). By participating, you are expected to uphold this code.
 
 ## Getting Started
 
