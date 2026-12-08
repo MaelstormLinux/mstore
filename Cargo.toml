@@ -1,0 +1,130 @@
+[package]
+name = "mstore"
+version = "0.1.0"
+edition = "2024"
+description = "Maemstorm Storage Engine - Dedicated storage and persistence library for the Maemstorm ecosystem"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/maelstorm/mstore"
+documentation = "https://docs.rs/mstore"
+readme = "README.md"
+categories = ["database", "osint", "forensics", "storage"]
+keywords = ["osint", "intelligence", "investigation", "evidence", "storage", "sqlite", "persistence"]
+authors = ["Maemstorm Contributors <contributors@maelstorm.org>"]
+include = [
+    "src/**/*",
+    "tests/**/*",
+    "examples/**/*",
+    "docs/**/*",
+    "migrations/**/*",
+    "Cargo.toml",
+    "LICENSE",
+    "README.md",
+    "CHANGELOG.md",
+    "CONTRIBUTING.md",
+    "CODE_OF_CONDUCT.md",
+    "rust-toolchain.toml",
+    "rustfmt.toml",
+]
+exclude = [
+    "target/**/*",
+    ".git/**/*",
+]
+
+[lib]
+name = "mstore"
+path = "src/lib.rs"
+doctest = true
+
+[dependencies]
+# Database
+rusqlite = { version = "0.31", features = ["bundled", "modern_sqlite", "serde_json", "uuid", "chrono", "time", "backup"] }
+
+# Serialization
+serde = { version = "1.0", features = ["derive", "rc"] }
+serde_json = "1.0"
+serde_with = "3.0"
+
+# Time handling
+chrono = { version = "0.4", features = ["serde", "clock"] }
+time = { version = "0.3", features = ["serde", "formatting", "macros", "local-offset", "parsing"] }
+
+# Cryptographic hashing
+sha2 = "0.10"
+digest = "0.10"
+hex = "0.4"
+
+# UUID generation
+uuid = { version = "1.8", features = ["v4", "v7", "serde", "macro-diagnostics"] }
+
+# Error handling
+thiserror = "2.0"
+
+# Validation
+validator = { version = "0.19", features = ["derive"] }
+
+# Collections
+indexmap = { version = "2.0", features = ["serde"] }
+
+# Schema versioning
+semver = "1.0"
+
+# Filesystem operations
+walkdir = "2.5"
+tempfile = "3.8"
+dirs = "5.0"
+
+# URL parsing
+url = "2.5"
+
+# Compression for backups
+flate2 = "1.0"
+tar = "0.4"
+
+# Maemstorm Core - path dependency for local development
+mcore = { path = "../mcore", features = ["std"] }
+
+[dev-dependencies]
+# Testing
+pretty_assertions = "1.4"
+rstest = "0.18"
+tempfile = "3.8"
+proptest = "1.4"
+criterion = "0.5"
+
+[features]
+default = ["std"]
+std = []
+
+[profile.dev]
+opt-level = 0
+debug = true
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
+
+[profile.test]
+opt-level = 3
+debug = true
+
+[profile.bench]
+opt-level = 3
+debug = true
+
+[workspace]
+members = []
+
+[badges]
+maintenance = { status = "actively-developed" }
+
+# Cargo-specific metadata for docs.rs
+[package.metadata.docs.rs]
+features = ["std"]
+targets = ["x86_64-unknown-linux-gnu"]
+
+# Cargo-specific metadata for release
+[package.metadata.release]
+tag-name = "v{{version}}"
+tag-message = "Release v{{version}}"

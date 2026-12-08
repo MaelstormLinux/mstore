@@ -1,0 +1,14 @@
+C:\Users\Aaryadev\Maelstorm\mstore\target\debug\build\serde/2d663855fbcd0744\out\serde-2d663855fbcd0744.d: C:\Users\Aaryadev\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.229\src\lib.rs C:\Users\Aaryadev\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.229\src\integer128.rs C:\Users\Aaryadev\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.229\src\private\mod.rs C:\Users\Aaryadev\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.229\src\private\de.rs C:\Users\Aaryadev\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.229\src\private\ser.rs C:\Users\Aaryadev\Maelstorm\mstore\target\debug\build\serde/436cc6914ea1108e\out/private.rs
+
+C:\Users\Aaryadev\Maelstorm\mstore\target\debug\build\serde/2d663855fbcd0744\out\libserde-2d663855fbcd0744.rlib: C:\Users\Aaryadev\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.229\src\lib.rs C:\Users\Aaryadev\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.229\src\integer128.rs C:\Users\Aaryadev\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.229\src\private\mod.rs C:\Users\Aaryadev\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.229\src\private\de.rs C:\Users\Aaryadev\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.229\src\private\ser.rs C:\Users\Aaryadev\Maelstorm\mstore\target\debug\build\serde/436cc6914ea1108e\out/private.rs
+
+C:\Users\Aaryadev\Maelstorm\mstore\target\debug\build\serde/2d663855fbcd0744\out\libserde-2d663855fbcd0744.rmeta: C:\Users\Aaryadev\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.229\src\lib.rs C:\Users\Aaryadev\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.229\src\integer128.rs C:\Users\Aaryadev\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.229\src\private\mod.rs C:\Users\Aaryadev\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.229\src\private\de.rs C:\Users\Aaryadev\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.229\src\private\ser.rs C:\Users\Aaryadev\Maelstorm\mstore\target\debug\build\serde/436cc6914ea1108e\out/private.rs
+
+C:\Users\Aaryadev\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.229\src\lib.rs:
+C:\Users\Aaryadev\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.229\src\integer128.rs:
+C:\Users\Aaryadev\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.229\src\private\mod.rs:
+C:\Users\Aaryadev\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.229\src\private\de.rs:
+C:\Users\Aaryadev\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.229\src\private\ser.rs:
+C:\Users\Aaryadev\Maelstorm\mstore\target\debug\build\serde/436cc6914ea1108e\out/private.rs:
+
+# env-dep:OUT_DIR=C:\\Users\\Aaryadev\\Maelstorm\\mstore\\target\\debug\\build\\serde/436cc6914ea1108e\\out
