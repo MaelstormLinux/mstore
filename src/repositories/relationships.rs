@@ -267,7 +267,7 @@ impl<'a> RelationshipRepository<'a> {
             let count_sql = format!("SELECT COUNT(*) FROM relationships {}", where_clause);
             let total: usize = {
                 let mut stmt = conn.prepare(&count_sql)?;
-                stmt.query_row(params.iter().map(|p| p.as_ref()).collect::<Vec<_>>().as_slice(), |row| row.get(0))?
+                stmt.query_row(params.iter().map(|p| p.as_ref()).collect::<Vec<_>>().as_slice(), |row| row.get::<_, i64>(0).map(|v| v as usize))?
             };
 
             // Get paginated results
@@ -347,7 +347,7 @@ impl<'a> RelationshipRepository<'a> {
             let total: usize = conn.query_row(
                 "SELECT COUNT(*) FROM relationships WHERE source_entity_id = ? AND target_entity_id = ?",
                 params![source_id.to_string(), target_id.to_string()],
-                |row| row.get(0),
+                |row| row.get::<_, i64>(0).map(|v| v as usize),
             )?;
 
             Ok(PaginatedResult::new(items, total, pagination.offset, pagination.limit))
@@ -388,7 +388,7 @@ impl<'a> RelationshipRepository<'a> {
 
             let count_sql = format!("SELECT COUNT(*) FROM relationships {}", where_clause);
             let mut stmt = conn.prepare(&count_sql)?;
-            let total: usize = stmt.query_row(params.iter().map(|p| p.as_ref()).collect::<Vec<_>>().as_slice(), |row| row.get(0))?;
+            let total: usize = stmt.query_row(params.iter().map(|p| p.as_ref()).collect::<Vec<_>>().as_slice(), |row| row.get::<_, i64>(0).map(|v| v as usize))?;
             Ok(total)
         })
     }

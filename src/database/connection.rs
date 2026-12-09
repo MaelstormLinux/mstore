@@ -210,7 +210,7 @@ impl DatabaseConnection {
             let size: u64 = conn.query_row(
                 "SELECT page_count * page_size FROM pragma_page_count(), pragma_page_size()",
                 [],
-                |row| row.get(0),
+                |row| row.get::<_, i64>(0).map(|v| v as u64),
             )?;
             Ok(size)
         })

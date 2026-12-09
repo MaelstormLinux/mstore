@@ -291,7 +291,7 @@ impl<'a> EvidenceRepository<'a> {
             let count_sql = format!("SELECT COUNT(*) FROM evidence {}", where_clause);
             let total: usize = {
                 let mut stmt = conn.prepare(&count_sql)?;
-                stmt.query_row(params.iter().map(|p| p.as_ref()).collect::<Vec<_>>().as_slice(), |row| row.get(0))?
+                stmt.query_row(params.iter().map(|p| p.as_ref()).collect::<Vec<_>>().as_slice(), |row| row.get::<_, i64>(0).map(|v| v as usize))?
             };
 
             // Get paginated results
@@ -392,7 +392,7 @@ impl<'a> EvidenceRepository<'a> {
 
             let count_sql = format!("SELECT COUNT(*) FROM evidence {}", where_clause);
             let mut stmt = conn.prepare(&count_sql)?;
-            let total: usize = stmt.query_row(params.iter().map(|p| p.as_ref()).collect::<Vec<_>>().as_slice(), |row| row.get(0))?;
+            let total: usize = stmt.query_row(params.iter().map(|p| p.as_ref()).collect::<Vec<_>>().as_slice(), |row| row.get::<_, i64>(0).map(|v| v as usize))?;
             Ok(total)
         })
     }
@@ -431,7 +431,7 @@ impl<'a> EvidenceRepository<'a> {
 
             let rows = stmt.query_map(params![investigation_id.to_string()], |row| {
                 let evd_type_str: String = row.get(0)?;
-                let count: usize = row.get(1)?;
+                let count: usize = row.get::<_, i64>(1).map(|v| v as usize)?;
                 let evd_type = EvidenceType::from_str(&evd_type_str).map_err(|e| Error::validation(e.to_string()))?;
                 Ok((evd_type, count))
             })?;

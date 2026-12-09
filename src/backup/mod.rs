@@ -161,7 +161,7 @@ impl BackupManager {
         let tables = vec!["investigations", "sources", "entities", "relationships", "observations", "evidence", "collections", "schema_version"];
         for table in tables {
             let mut stmt = conn.prepare(&format!("SELECT * FROM {}", table))?;
-            let column_names: Vec<String> = stmt.column_names().iter().map(|s| s.to_string()).collect();
+            let column_names: Vec<String> = stmt.column_names().map(|s| s.to_string()).collect();
 
             let rows = stmt.query_map([], |row| {
                 let mut values = Vec::new();

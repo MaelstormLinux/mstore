@@ -37,7 +37,7 @@ doctest = true
 
 [dependencies]
 # Database
-rusqlite = { version = "0.31", features = ["bundled", "modern_sqlite", "serde_json", "uuid", "chrono", "time", "backup"] }
+rusqlite = { version = "0.41", features = ["bundled", "modern_sqlite", "serde_json", "uuid", "chrono", "time", "backup"] }
 
 # Serialization
 serde = { version = "1.0", features = ["derive", "rc"] }

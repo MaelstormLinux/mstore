@@ -237,7 +237,7 @@ impl<'a> EntityRepository<'a> {
             let count_sql = format!("SELECT COUNT(*) FROM entities {}", where_clause);
             let total: usize = {
                 let mut stmt = conn.prepare(&count_sql)?;
-                stmt.query_row(params.iter().map(|p| p.as_ref()).collect::<Vec<_>>().as_slice(), |row| row.get(0))?
+                stmt.query_row(params.iter().map(|p| p.as_ref()).collect::<Vec<_>>().as_slice(), |row| row.get::<_, i64>(0).map(|v| v as usize))?
             };
 
             // Get paginated results
@@ -316,7 +316,7 @@ impl<'a> EntityRepository<'a> {
 
             let count_sql = format!("SELECT COUNT(*) FROM entities {}", where_clause);
             let mut stmt = conn.prepare(&count_sql)?;
-            let total: usize = stmt.query_row(params.iter().map(|p| p.as_ref()).collect::<Vec<_>>().as_slice(), |row| row.get(0))?;
+            let total: usize = stmt.query_row(params.iter().map(|p| p.as_ref()).collect::<Vec<_>>().as_slice(), |row| row.get::<_, i64>(0).map(|v| v as usize))?;
             Ok(total)
         })
     }
