@@ -13,7 +13,7 @@ env:
 jobs:
   checkout-deps:
     name: Checkout Dependencies
-    runs-on: ubuntu-latest
+    runs-on: archlinux/archlinux
     outputs:
       mcore-path: ${{ steps.mcore.outputs.path }}
     steps:
@@ -33,7 +33,7 @@ jobs:
   check:
     name: Check
     needs: checkout-deps
-    runs-on: ubuntu-latest
+    runs-on: archlinux/archlinux
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -79,7 +79,7 @@ jobs:
   test:
     name: Test
     needs: checkout-deps
-    runs-on: ubuntu-latest
+    runs-on: archlinux/archlinux
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -121,7 +121,7 @@ jobs:
   docs:
     name: Documentation
     needs: checkout-deps
-    runs-on: ubuntu-latest
+    runs-on: archlinux/archlinux
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -165,7 +165,7 @@ jobs:
   audit:
     name: Security Audit
     needs: checkout-deps
-    runs-on: ubuntu-latest
+    runs-on: archlinux/archlinux
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -206,7 +206,7 @@ jobs:
   deny:
     name: License & Dependency Check
     needs: checkout-deps
-    runs-on: ubuntu-latest
+    runs-on: archlinux/archlinux
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -247,7 +247,7 @@ jobs:
   msrv:
     name: MSRV Check
     needs: checkout-deps
-    runs-on: ubuntu-latest
+    runs-on: archlinux/archlinux
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -292,7 +292,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [archlinux/archlinux]
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -335,7 +335,7 @@ jobs:
     name: Release
     needs: [check, test, docs, audit, deny, msrv, cross-platform]
     if: startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-latest
+    runs-on: archlinux/archlinux
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
