@@ -123,13 +123,14 @@ mod tests {
                 "INSERT INTO investigations (id, name, created_at, updated_at, schema_version) VALUES (?, ?, ?, ?, ?)",
                 ("tx-test-2", "Will Rollback", "2024-01-01T00:00:00Z", "2024-01-01T00:00:00Z", "0.1.0")
             )?;
-            Err::<_, Error>(Error::transaction("intentional rollback"))
+            Err::<(), Error>(Error::transaction("intentional rollback"))
         });
         assert!(result.is_err());
 
         // Verify rollback worked
         let count: i64 = db.read_transaction(|tx| {
             tx.query_row("SELECT COUNT(*) FROM investigations WHERE id = ?", ["tx-test-2"], |row| row.get(0))
+                .map_err(Error::from)
         }).unwrap();
         assert_eq!(count, 0);
     }
@@ -146,8 +147,9 @@ mod tests {
 
         let db = DatabaseConnection::open(config).unwrap();
 
-        let count = db.read_transaction(|tx| {
+        let count: i64 = db.read_transaction(|tx| {
             tx.query_row("SELECT COUNT(*) FROM investigations", [], |row| row.get(0))
+                .map_err(Error::from)
         }).unwrap();
         assert_eq!(count, 0);
     }
@@ -186,6 +188,7 @@ mod tests {
         // Verify all inserted
         let count: i64 = db.read_transaction(|tx| {
             tx.query_row("SELECT COUNT(*) FROM sources WHERE id LIKE 'src-test-%'", [], |row| row.get(0))
+                .map_err(Error::from)
         }).unwrap();
         assert_eq!(count, 10);
     }

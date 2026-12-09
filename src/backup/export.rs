@@ -4,7 +4,7 @@ use crate::config::{BackupConfig, StoreConfig};
 use crate::database::Database;
 use crate::error::{Error, Result};
 use crate::evidence::EvidenceManager;
-use crate::repositories::{Pagination, SortOrder, RepositoryAccess};
+use crate::{Pagination, SortOrder, RepositoryAccess};
 use mcore::types::identifiers::InvestigationId;
 use std::path::Path;
 use std::fs;
@@ -78,7 +78,7 @@ pub fn export_all_investigations(
         SortOrder::Desc,
     )?;
 
-    for inv in investigations.items {
+    for inv in &investigations.items {
         let inv_dir = output_dir.join(&inv.id.to_string());
         export_investigation(db, evidence_manager, &inv.id, &inv_dir, config)?;
     }

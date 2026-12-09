@@ -324,6 +324,7 @@ impl<'a> SearchEngine<'a> {
 
         for obs in results.items {
             let score = if query.query.is_some() { 0.85 } else { 0.65 };
+            let has_confidence = obs.has_confidence();
             search_results.push(SearchResult {
                 result_type: SearchResultType::Observation,
                 id: obs.id.to_string(),
@@ -335,7 +336,7 @@ impl<'a> SearchEngine<'a> {
                     "observation_type": obs.observation_type.to_string(),
                     "subject_entity": obs.subject_entity_id.to_string(),
                     "collected_at": obs.collected_at.to_rfc3339(),
-                    "has_confidence": obs.has_confidence(),
+                    "has_confidence": has_confidence,
                 }),
             });
         }

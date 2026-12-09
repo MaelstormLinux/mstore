@@ -359,7 +359,13 @@ fn row_to_source(row: &rusqlite::Row) -> Result<Source> {
 
     let id = SourceId::from_str(&id_str).map_err(|e| Error::validation(e.to_string()))?;
     let source_type = SourceType::from_str(&source_type_str).map_err(|e| Error::validation(e.to_string()))?;
-    let reliability = SourceReliability::from_str(&reliability_str).map_err(|e| Error::validation(e.to_string()))?;
+    let reliability = match reliability_str.to_lowercase().as_str() {
+        "high" => SourceReliability::High,
+        "medium" => SourceReliability::Medium,
+        "unknown" => SourceReliability::Unknown,
+        "low" => SourceReliability::Low,
+        _ => return Err(Error::validation(format!("invalid source reliability: {}", reliability_str))),
+    };
     let created_at = Timestamp::from_rfc3339(&created_at_str).map_err(|e| Error::validation(e.to_string()))?;
     let updated_at = Timestamp::from_rfc3339(&updated_at_str).map_err(|e| Error::validation(e.to_string()))?;
     let schema_version = SchemaVersion::parse(&schema_version_str).map_err(|e| Error::validation(e.to_string()))?;
@@ -431,6 +437,7 @@ fn json_to_attribute_value(value: &Value) -> Option<AttributeValue> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::repositories::RepositoryAccess;
     use crate::config::StoreConfig;
     use crate::database::Database;
     use mcore::intelligence::attribute::AttributeValue;
@@ -486,7 +493,7 @@ mod tests {
             .unwrap();
         let id = source.id;
 
-        repo.create(source).unwrap();
+        repo.create(source.clone()).unwrap();
 
         let fetched = repo.get(&id).unwrap().unwrap();
         assert_eq!(fetched.id, id);
@@ -507,7 +514,7 @@ mod tests {
             .unwrap();
         let id = source.id;
 
-        repo.create(source).unwrap();
+        repo.create(source.clone()).unwrap();
 
         let mut updated = repo.get(&id).unwrap().unwrap();
         updated.name = "Updated".to_string();
@@ -532,7 +539,7 @@ mod tests {
             .unwrap();
         let id = source.id;
 
-        repo.create(source).unwrap();
+        repo.create(source.clone()).unwrap();
         repo.delete(&id).unwrap();
 
         let fetched = repo.get(&id).unwrap();
@@ -552,7 +559,7 @@ mod tests {
                 .unwrap()
                 .build()
                 .unwrap();
-            repo.create(source).unwrap();
+        repo.create(source.clone()).unwrap();
         }
 
         let result = repo.list(SourceFilter::default(), Pagination::new(0, 10), None, SortOrder::Desc).unwrap();
@@ -599,7 +606,7 @@ mod tests {
             .url(url.clone())
             .build()
             .unwrap();
-        repo.create(source).unwrap();
+        repo.create(source.clone()).unwrap();
 
         let found = repo.find_by_url(&url).unwrap();
         assert!(found.is_some());
@@ -623,7 +630,7 @@ mod tests {
             .unwrap();
         let id = source.id;
 
-        repo.create(source).unwrap();
+        repo.create(source.clone()).unwrap();
 
         let updated = repo.set_reliability(&id, SourceReliability::High).unwrap();
         assert_eq!(updated.reliability(), SourceReliability::High);
@@ -643,7 +650,7 @@ mod tests {
             .build()
             .unwrap();
 
-        repo.create(source).unwrap();
+        repo.create(source.clone()).unwrap();
 
         let fetched = repo.get(&source.id).unwrap().unwrap();
         assert_eq!(fetched.attribute("author").unwrap().value().as_string(), Some("John Doe"));

@@ -152,6 +152,12 @@ impl Error {
     }
 }
 
+impl From<Error> for rusqlite::Error {
+    fn from(err: Error) -> Self {
+        rusqlite::Error::SqliteFailure(rusqlite::ffi::Error::new(1), Some(err.to_string()))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

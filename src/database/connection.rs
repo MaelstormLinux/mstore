@@ -25,7 +25,7 @@ impl DatabaseConnection {
             | OpenFlags::SQLITE_OPEN_URI
             | OpenFlags::SQLITE_OPEN_NO_MUTEX;
 
-        let conn = Connection::open_with_flags(&config.database_path, flags)?;
+        let mut conn = Connection::open_with_flags(&config.database_path, flags)?;
 
         // Configure connection
         Self::configure_connection(&conn, &config)?;
@@ -156,7 +156,7 @@ impl DatabaseConnection {
     where
         F: FnOnce(&rusqlite::Transaction) -> Result<T>,
     {
-        let conn = self.conn.lock().map_err(|_| Error::internal("connection lock poisoned"))?;
+        let mut conn = self.conn.lock().map_err(|_| Error::internal("connection lock poisoned"))?;
         let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Deferred)?;
         let result = f(&tx)?;
         tx.commit()?; // Read-only transaction commit is a no-op

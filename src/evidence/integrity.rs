@@ -55,8 +55,8 @@ impl IntegrityResult {
     pub fn error(expected: IntegrityHash, error: String) -> Self {
         Self {
             verified: false,
-            expected_hash: expected,
             actual_hash: expected.clone(),
+            expected_hash: expected,
             error: Some(error),
         }
     }
@@ -67,19 +67,19 @@ pub fn verify_integrity_detailed(path: &Path, expected: &IntegrityHash) -> Resul
     match compute_hash(path, expected.algorithm()) {
         Ok(actual) => {
             if actual.equals(expected) {
-                Ok(IntegrityResult::success(expected.clone(), actual))
+                Ok(IntegrityResult::success((*expected).clone(), actual))
             } else {
-                Ok(IntegrityResult::failure(expected.clone(), actual, "hash mismatch".to_string()))
+                Ok(IntegrityResult::failure((*expected).clone(), actual, "hash mismatch".to_string()))
             }
         }
-        Err(e) => Ok(IntegrityResult::error(expected.clone(), e.to_string())),
+        Err(e) => Ok(IntegrityResult::error((*expected).clone(), e.to_string())),
     }
 }
 
 /// Verify multiple files integrity.
 pub fn verify_batch(paths: &[(&Path, &IntegrityHash)]) -> Vec<IntegrityResult> {
     paths.iter().map(|(path, expected)| {
-        verify_integrity_detailed(path, expected).unwrap_or_else(|e| IntegrityResult::error(expected.clone(), e.to_string()))
+        verify_integrity_detailed(path, expected).unwrap_or_else(|e| IntegrityResult::error((*expected).clone(), e.to_string()))
     }).collect()
 }
 

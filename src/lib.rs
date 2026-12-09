@@ -144,32 +144,32 @@ impl Store {
     }
 
     /// Get the investigation repository.
-    pub fn investigations(&self) -> &crate::repositories::investigations::InvestigationRepository {
+    pub fn investigations(&self) -> crate::repositories::investigations::InvestigationRepository {
         self.database.investigations()
     }
 
     /// Get the entity repository.
-    pub fn entities(&self) -> &crate::repositories::entities::EntityRepository {
+    pub fn entities(&self) -> crate::repositories::entities::EntityRepository {
         self.database.entities()
     }
 
     /// Get the relationship repository.
-    pub fn relationships(&self) -> &crate::repositories::relationships::RelationshipRepository {
+    pub fn relationships(&self) -> crate::repositories::relationships::RelationshipRepository {
         self.database.relationships()
     }
 
     /// Get the observation repository.
-    pub fn observations(&self) -> &crate::repositories::observations::ObservationRepository {
+    pub fn observations(&self) -> crate::repositories::observations::ObservationRepository {
         self.database.observations()
     }
 
     /// Get the source repository.
-    pub fn sources(&self) -> &crate::repositories::sources::SourceRepository {
+    pub fn sources(&self) -> crate::repositories::sources::SourceRepository {
         self.database.sources()
     }
 
     /// Get the evidence repository.
-    pub fn evidence(&self) -> &crate::repositories::evidence::EvidenceRepository {
+    pub fn evidence(&self) -> crate::repositories::evidence::EvidenceRepository {
         self.database.evidence()
     }
 

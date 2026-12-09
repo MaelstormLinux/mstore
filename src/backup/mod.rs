@@ -12,6 +12,7 @@ use mcore::types::identifiers::InvestigationId;
 use std::path::{Path, PathBuf};
 use std::fs;
 use std::io::{Read, Write};
+use std::str::FromStr;
 use walkdir::WalkDir;
 
 /// Backup manifest containing metadata about the backup.
@@ -125,7 +126,7 @@ impl BackupManager {
 
         // Create tar.gz archive
         let file = fs::File::create(archive_path)?;
-        let encoder = flate2::write::GzEncoder::new(file, flate2::Compression::new(self.config.compression_level));
+        let encoder = flate2::write::GzEncoder::new(file, flate2::Compression::new(self.config.compression_level.into()));
         let mut tar = tar::Builder::new(encoder);
 
         for entry in WalkDir::new(temp_dir.path()) {
@@ -144,16 +145,12 @@ impl BackupManager {
 
     /// Dump database to SQL file.
     fn dump_database(&self, path: &Path) -> Result<()> {
-        let conn = self.db.connection().with_connection(|c| Ok(c.clone()))?;
-
-        // Use SQLite's backup API for consistent snapshot
         let mut dump = Vec::new();
-        let mut backup = rusqlite::backup::Backup::new(&conn, &rusqlite::Connection::open_in_memory()?)?;
-        backup.run_to_completion(5, std::time::Duration::from_millis(100), None)?;
-
-        // Actually, let's use .dump command
-        let mut stmt = conn.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND sql NOT NULL")?;
-        let create_statements: Vec<String> = stmt.query_map([], |row| row.get(0))?.collect::<Result<_, _>>()?;
+        self.db.with_connection(|conn| {
+            // Actually, let's use .dump command
+            let mut stmt = conn.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND sql NOT NULL")?;
+        let create_statements: Vec<String> = stmt.query_map([], |row| row.get(0))?
+            .collect::<rusqlite::Result<Vec<String>>>()?;
 
         for sql in create_statements {
             dump.extend_from_slice(sql.as_bytes());
@@ -169,7 +166,7 @@ impl BackupManager {
             let rows = stmt.query_map([], |row| {
                 let mut values = Vec::new();
                 for (i, _) in column_names.iter().enumerate() {
-                    let val: Option<String> = row.get(i)?;
+                    let val: Option<String> = row.get::<_, Option<String>>(i)?;
                     values.push(val.unwrap_or_else(|| "NULL".to_string()));
                 }
                 Ok(values)
@@ -194,6 +191,8 @@ impl BackupManager {
             }
         }
 
+            Ok::<(), Error>(())
+        })?;
         fs::write(path, dump)?;
         Ok(())
     }
@@ -336,7 +335,9 @@ impl RestoreManager {
         // Check if investigations already exist
         if !overwrite {
             for inv_info in &manifest.investigations {
-                if self.db.investigations().exists(&InvestigationId::from_str(&inv_info.id)?)? {
+                let inv_id = InvestigationId::from_str(&inv_info.id)
+                    .map_err(|e| Error::validation(e.to_string()))?;
+                if self.db.investigations().exists(&inv_id)? {
                     return Err(Error::backup(format!("investigation {} already exists (use overwrite=true)", inv_info.id)));
                 }
             }
@@ -388,7 +389,7 @@ impl RestoreManager {
         let sql = fs::read_to_string(dump_path)?;
 
         // Execute in a transaction
-        self.db.with_transaction(|tx| {
+        self.db.transaction(|tx| {
             tx.execute_batch(&sql)?;
             Ok(())
         })

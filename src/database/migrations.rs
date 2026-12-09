@@ -7,7 +7,7 @@ use rusqlite::Connection;
 use std::collections::HashMap;
 
 /// Migration trait for versioned schema changes.
-pub trait Migration: Clone {
+pub trait Migration {
     /// Get the version this migration upgrades to.
     fn version(&self) -> u32;
 
@@ -24,7 +24,6 @@ pub trait Migration: Clone {
 }
 
 /// Migration manager for handling schema upgrades.
-#[derive(Clone)]
 pub struct MigrationManager {
     migrations: HashMap<u32, Box<dyn Migration>>,
 }
@@ -51,8 +50,7 @@ impl MigrationManager {
 
     /// Run pending migrations up to the current schema version.
     pub fn migrate(&self, db: &DatabaseConnection) -> Result<()> {
-        let conn = db.with_connection(|c| Ok(c.clone()))?;
-        let current_version = get_schema_version(&conn)?;
+        let current_version = db.with_connection(|c| get_schema_version(c))?;
         let target_version = SCHEMA_VERSION;
 
         if current_version >= target_version {
@@ -64,7 +62,7 @@ impl MigrationManager {
 
         for version in versions {
             if let Some(migration) = self.migrations.get(&version) {
-                db.with_connection(|conn| {
+                db.with_connection_mut(|conn| {
                     let tx = conn.transaction()?;
                     migration.apply(&tx)?;
                     set_schema_version(&tx, version, migration.description())?;
@@ -79,8 +77,7 @@ impl MigrationManager {
 
     /// Rollback to a specific version.
     pub fn rollback_to(&self, db: &DatabaseConnection, target_version: u32) -> Result<()> {
-        let conn = db.with_connection(|c| Ok(c.clone()))?;
-        let current_version = get_schema_version(&conn)?;
+        let current_version = db.with_connection(|c| get_schema_version(c))?;
 
         if target_version >= current_version {
             return Err(Error::migration("target version must be less than current version"));
@@ -93,7 +90,7 @@ impl MigrationManager {
         for version in versions {
             if version <= current_version && version > target_version {
                 if let Some(migration) = self.migrations.get(&version) {
-                    db.with_connection(|conn| {
+                    db.with_connection_mut(|conn| {
                         let tx = conn.transaction()?;
                         migration.rollback(&tx)?;
                         set_schema_version(&tx, version - 1, &format!("Rollback {}", migration.description()))?;
@@ -109,23 +106,14 @@ impl MigrationManager {
 
     /// Check if migrations are needed.
     pub fn needs_migration(&self, db: &DatabaseConnection) -> Result<bool> {
-        let conn = db.with_connection(|c| Ok(c.clone()))?;
-        let current_version = get_schema_version(&conn)?;
+        let current_version = db.with_connection(|c| get_schema_version(c))?;
         Ok(current_version < SCHEMA_VERSION)
-    }
-}
-
-impl Clone for MigrationManager {
-    fn clone(&self) -> Self {
-        Self {
-            migrations: self.migrations.iter().map(|(k, v)| (*k, v.clone())).collect(),
-        }
     }
 }
 
 impl Default for MigrationManager {
     fn default() -> Self {
-        let mut manager = Self::new();
+        let manager = Self::new();
 
         // Register migrations here as they are created
         // manager.register(Migration001::new());

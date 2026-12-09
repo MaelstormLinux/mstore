@@ -426,9 +426,10 @@ fn row_to_entity(row: &rusqlite::Row) -> Result<Entity> {
     let source_ids: Vec<SourceId> = {
         let strings: Vec<String> = serde_json::from_str(&source_ids_json)
             .map_err(|e| Error::validation(e.to_string()))?;
-        strings.into_iter()
-            .map(|s| SourceId::from_str(&s))
-            .collect::<Result<Vec<_>, _>>()?
+        strings
+            .into_iter()
+            .map(|s| SourceId::from_str(&s).map_err(|e| Error::validation(e.to_string())))
+            .collect::<Result<Vec<_>>>()?
     };
 
     let attributes_map: serde_json::Value = serde_json::from_str(&attributes_json)
@@ -491,6 +492,7 @@ fn json_to_attribute_value(value: &Value) -> Option<AttributeValue> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::repositories::RepositoryAccess;
     use crate::config::StoreConfig;
     use crate::database::Database;
     use mcore::intelligence::attribute::AttributeValue;
@@ -544,7 +546,7 @@ mod tests {
             .unwrap();
         let id = entity.id;
 
-        repo.create_in_investigation(&inv_id, entity).unwrap();
+        repo.create_in_investigation(&inv_id, entity.clone()).unwrap();
 
         let fetched = repo.get(&id).unwrap().unwrap();
         assert_eq!(fetched.id, id);
@@ -564,7 +566,7 @@ mod tests {
             .unwrap();
         let id = entity.id;
 
-        repo.create_in_investigation(&inv_id, entity).unwrap();
+        repo.create_in_investigation(&inv_id, entity.clone()).unwrap();
 
         let mut updated = repo.get(&id).unwrap().unwrap();
         updated.set_name("updated.org".to_string());
@@ -588,7 +590,7 @@ mod tests {
             .unwrap();
         let id = entity.id;
 
-        repo.create_in_investigation(&inv_id, entity).unwrap();
+        repo.create_in_investigation(&inv_id, entity.clone()).unwrap();
         repo.delete(&id).unwrap();
 
         let fetched = repo.get(&id).unwrap();
@@ -608,7 +610,7 @@ mod tests {
                 .name(format!("domain{}.org", i))
                 .build()
                 .unwrap();
-            repo.create_in_investigation(&inv_id, entity).unwrap();
+        repo.create_in_investigation(&inv_id, entity.clone()).unwrap();
         }
 
         let result = repo.by_investigation(&inv_id, Pagination::new(0, 10)).unwrap();
@@ -627,7 +629,7 @@ mod tests {
             .build()
             .unwrap();
 
-        repo.create_in_investigation(&inv_id, entity).unwrap();
+        repo.create_in_investigation(&inv_id, entity.clone()).unwrap();
 
         let found = repo.find_by_name_and_type(&inv_id, "unique.org", EntityType::Domain).unwrap();
         assert!(found.is_some());
@@ -655,7 +657,7 @@ mod tests {
             .unwrap();
         let id = entity.id;
 
-        repo.create_in_investigation(&inv_id, entity).unwrap();
+        repo.create_in_investigation(&inv_id, entity.clone()).unwrap();
 
         // Add second source
         let updated = repo.add_source(&id, source2).unwrap();
@@ -685,7 +687,7 @@ mod tests {
             .build()
             .unwrap();
 
-        repo.create_in_investigation(&inv_id, entity).unwrap();
+        repo.create_in_investigation(&inv_id, entity.clone()).unwrap();
 
         let fetched = repo.get(&entity.id).unwrap().unwrap();
         assert_eq!(fetched.attribute("registrar").unwrap().value().as_string(), Some("Example Registrar"));

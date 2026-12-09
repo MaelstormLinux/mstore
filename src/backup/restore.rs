@@ -8,6 +8,7 @@ use crate::repositories::{RepositoryAccess, investigations};
 use mcore::types::identifiers::{InvestigationId, SourceId};
 use std::path::Path;
 use std::fs;
+use std::str::FromStr;
 
 /// Restore investigation from a directory.
 pub fn restore_investigation(
@@ -118,10 +119,14 @@ pub fn restore_all_investigations(
 ) -> Result<Vec<InvestigationId>> {
     let index_path = input_dir.join("index.json");
     
-    let inv_ids = if index_path.exists() {
+    let inv_ids: Vec<String> = if index_path.exists() {
         let index_json = fs::read_to_string(&index_path)?;
         let index: Vec<serde_json::Value> = serde_json::from_str(&index_json)?;
-        index.iter().filter_map(|v| v.get("id").and_then(|id| id.as_str())).collect()
+        index
+            .iter()
+            .filter_map(|v| v.get("id").and_then(|id| id.as_str()))
+            .map(|s| s.to_string())
+            .collect()
     } else {
         // Scan for investigation directories
         fs::read_dir(input_dir)?

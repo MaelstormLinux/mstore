@@ -489,17 +489,19 @@ fn row_to_relationship(row: &rusqlite::Row) -> Result<Relationship> {
     let observation_ids: Vec<ObservationId> = {
         let strings: Vec<String> = serde_json::from_str(&observation_ids_json)
             .map_err(|e| Error::validation(e.to_string()))?;
-        strings.into_iter()
-            .map(|s| ObservationId::from_str(&s))
-            .collect::<Result<Vec<_>, _>>()?
+        strings
+            .into_iter()
+            .map(|s| ObservationId::from_str(&s).map_err(|e| Error::validation(e.to_string())))
+            .collect::<Result<Vec<_>>>()?
     };
 
     let source_ids: Vec<SourceId> = {
         let strings: Vec<String> = serde_json::from_str(&source_ids_json)
             .map_err(|e| Error::validation(e.to_string()))?;
-        strings.into_iter()
-            .map(|s| SourceId::from_str(&s))
-            .collect::<Result<Vec<_>, _>>()?
+        strings
+            .into_iter()
+            .map(|s| SourceId::from_str(&s).map_err(|e| Error::validation(e.to_string())))
+            .collect::<Result<Vec<_>>>()?
     };
 
     let attributes_map: serde_json::Value = serde_json::from_str(&attributes_json)
@@ -564,6 +566,7 @@ fn json_to_attribute_value(value: &Value) -> Option<AttributeValue> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::repositories::RepositoryAccess;
     use crate::config::StoreConfig;
     use crate::database::Database;
     use mcore::intelligence::attribute::AttributeValue;
@@ -831,7 +834,7 @@ mod tests {
             .build()
             .unwrap();
 
-        repo.create_in_investigation(&inv_id, relationship).unwrap();
+        repo.create_in_investigation(&inv_id, relationship.clone()).unwrap();
 
         let fetched = repo.get(&relationship.id).unwrap().unwrap();
         assert_eq!(fetched.attribute("port").unwrap().value().as_integer(), Some(443));

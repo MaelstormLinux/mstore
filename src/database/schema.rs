@@ -306,9 +306,9 @@ mod tests {
     fn test_initialize_schema() {
         let temp_dir = TempDir::new().unwrap();
         let db_path = temp_dir.path().join("test.db");
-        let conn = rusqlite::Connection::open(&db_path).unwrap();
+        let mut conn = rusqlite::Connection::open(&db_path).unwrap();
 
-        let result = initialize_schema(&conn);
+        let result = initialize_schema(&mut conn);
         assert!(result.is_ok());
 
         // Verify tables exist
@@ -317,7 +317,7 @@ mod tests {
             .unwrap()
             .query_map([], |row| row.get(0))
             .unwrap()
-            .collect::<Result<Vec<_>, _>>()
+            .collect::<rusqlite::Result<Vec<String>>>()
             .unwrap();
 
         assert!(tables.contains(&"investigations".to_string()));
@@ -334,9 +334,9 @@ mod tests {
     fn test_schema_version() {
         let temp_dir = TempDir::new().unwrap();
         let db_path = temp_dir.path().join("test.db");
-        let conn = rusqlite::Connection::open(&db_path).unwrap();
+        let mut conn = rusqlite::Connection::open(&db_path).unwrap();
 
-        initialize_schema(&conn).unwrap();
+        initialize_schema(&mut conn).unwrap();
 
         let version = get_schema_version(&conn).unwrap();
         assert_eq!(version, SCHEMA_VERSION);
@@ -349,9 +349,9 @@ mod tests {
     fn test_integrity_check() {
         let temp_dir = TempDir::new().unwrap();
         let db_path = temp_dir.path().join("test.db");
-        let conn = rusqlite::Connection::open(&db_path).unwrap();
+        let mut conn = rusqlite::Connection::open(&db_path).unwrap();
 
-        initialize_schema(&conn).unwrap();
+        initialize_schema(&mut conn).unwrap();
 
         let results = integrity_check(&conn).unwrap();
         assert!(!results.is_empty());

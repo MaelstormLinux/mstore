@@ -8,9 +8,10 @@ use mcore::types::version::SchemaVersion;
 use rusqlite::{params, OptionalExtension};
 use serde_json::Value;
 use std::collections::HashMap;
+use std::str::FromStr;
 
 /// Investigation status.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum InvestigationStatus {
     Active,
     Archived,
@@ -37,7 +38,7 @@ impl InvestigationStatus {
 }
 
 /// Investigation record.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Investigation {
     pub id: InvestigationId,
     pub name: String,
@@ -513,6 +514,7 @@ impl<'a> InvestigationRepository<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::repositories::RepositoryAccess;
     use crate::config::StoreConfig;
     use crate::database::Database;
     use mcore::types::identifiers::InvestigationId;

@@ -14,33 +14,23 @@ use crate::error::{Error, Result};
 #[derive(Clone)]
 pub struct Database {
     connection: DatabaseConnection,
-    migration_manager: MigrationManager,
 }
 
 impl Database {
     /// Open a new database with the given configuration.
     pub fn open(config: StoreConfig) -> Result<Self> {
         let connection = DatabaseConnection::open(config)?;
-        let migration_manager = MigrationManager::default();
 
         // Run pending migrations
-        migration_manager.migrate(&connection)?;
+        MigrationManager::default().migrate(&connection)?;
 
-        Ok(Self {
-            connection,
-            migration_manager,
-        })
+        Ok(Self { connection })
     }
 
     /// Open a read-only database.
     pub fn open_read_only(config: StoreConfig) -> Result<Self> {
         let connection = DatabaseConnection::open_read_only(config)?;
-        let migration_manager = MigrationManager::default();
-
-        Ok(Self {
-            connection,
-            migration_manager,
-        })
+        Ok(Self { connection })
     }
 
     /// Get the underlying database connection.
@@ -48,19 +38,14 @@ impl Database {
         &self.connection
     }
 
-    /// Get the migration manager.
-    pub fn migrations(&self) -> &MigrationManager {
-        &self.migration_manager
-    }
-
     /// Run pending migrations.
     pub fn migrate(&self) -> Result<()> {
-        self.migration_manager.migrate(&self.connection)
+        MigrationManager::default().migrate(&self.connection)
     }
 
     /// Check if migrations are needed.
     pub fn needs_migration(&self) -> Result<bool> {
-        self.migration_manager.needs_migration(&self.connection)
+        MigrationManager::default().needs_migration(&self.connection)
     }
 
     /// Execute a function within a transaction.

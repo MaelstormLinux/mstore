@@ -23,7 +23,7 @@ pub fn compute_hash(path: &Path, algorithm: HashAlgorithm) -> Result<IntegrityHa
     }
 
     let hash_bytes = hasher.finalize();
-    IntegrityHash::from_bytes(algorithm, hash_bytes)
+    Ok(IntegrityHash::from_bytes(algorithm, hash_bytes)?)
 }
 
 /// Compute hash of bytes in memory.
@@ -134,7 +134,7 @@ where
     }
 
     let hash_bytes = hasher.finalize();
-    IntegrityHash::from_bytes(algorithm, hash_bytes)
+    Ok(IntegrityHash::from_bytes(algorithm, hash_bytes)?)
 }
 
 #[cfg(test)]
@@ -182,10 +182,10 @@ mod tests {
         hasher.update(b"chunk 2");
         hasher.update(b"chunk 3");
 
+        assert_eq!(hasher.bytes_processed(), 21); // 7+7+7
         let hash = hasher.finalize();
         assert_eq!(hash.algorithm(), HashAlgorithm::Sha256);
         assert_eq!(hash.value().len(), 32);
-        assert_eq!(hasher.bytes_processed(), 21); // 7+7+7
     }
 
     #[test]

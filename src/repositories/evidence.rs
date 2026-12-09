@@ -570,6 +570,7 @@ fn json_to_attribute_value(value: &Value) -> Option<AttributeValue> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::repositories::RepositoryAccess;
     use crate::config::StoreConfig;
     use crate::database::Database;
     use mcore::evidence::integrity::{HashAlgorithm, IntegrityHash};
@@ -634,7 +635,7 @@ mod tests {
             .unwrap();
         let id = evidence.id;
 
-        repo.create_in_investigation(&inv_id, evidence).unwrap();
+        repo.create_in_investigation(&inv_id, evidence.clone()).unwrap();
 
         let fetched = repo.get(&id).unwrap().unwrap();
         assert_eq!(fetched.id, id);
@@ -659,7 +660,7 @@ mod tests {
             .unwrap();
         let id = evidence.id;
 
-        repo.create_in_investigation(&inv_id, evidence).unwrap();
+        repo.create_in_investigation(&inv_id, evidence.clone()).unwrap();
         repo.delete(&id).unwrap();
 
         let fetched = repo.get(&id).unwrap();
@@ -684,7 +685,7 @@ mod tests {
                 .source_id(source_id)
                 .build()
                 .unwrap();
-            repo.create_in_investigation(&inv_id, evidence).unwrap();
+            repo.create_in_investigation(&inv_id, evidence.clone()).unwrap();
         }
 
         let result = repo.by_investigation(&inv_id, Pagination::new(0, 10)).unwrap();
@@ -709,7 +710,7 @@ mod tests {
             .build()
             .unwrap();
 
-        repo.create_in_investigation(&inv_id, evidence).unwrap();
+        repo.create_in_investigation(&inv_id, evidence.clone()).unwrap();
 
         let found = repo.find_by_hash(&hash.to_hex(), HashAlgorithm::Sha256).unwrap();
         assert!(found.is_some());
@@ -847,9 +848,10 @@ mod tests {
             .build()
             .unwrap();
 
-        repo.create_in_investigation(&inv_id, evidence).unwrap();
+        repo.create_in_investigation(&inv_id, evidence.clone()).unwrap();
 
         let fetched = repo.get(&evidence.id).unwrap().unwrap();
-        assert_eq!(fetched.attribute("case_id").unwrap().value().as_string(), Some("CASE-001"));
+        let attr = fetched.attributes().get("case_id").unwrap();
+        assert_eq!(attr.value().as_string(), Some("CASE-001"));
     }
 }

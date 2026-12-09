@@ -69,7 +69,7 @@ impl EvidenceManager {
             .integrity_hash(hash)
             .source_id(source_id)
             .media_type(media_type.unwrap_or_else(|| "application/octet-stream".to_string()))
-            .description(description)
+            .description(description.unwrap_or_default())
             .storage_path(stored_path)
             .build()?;
 
@@ -101,7 +101,7 @@ impl EvidenceManager {
             .integrity_hash(hash)
             .source_id(source_id)
             .media_type(media_type.unwrap_or_else(|| "application/octet-stream".to_string()))
-            .description(description)
+            .description(description.unwrap_or_default())
             .storage_path(stored_path)
             .build()?;
 
@@ -110,7 +110,7 @@ impl EvidenceManager {
 
     /// Get the storage path for an evidence reference.
     pub fn get_storage_path(&self, evidence: &EvidenceReference) -> Result<PathBuf> {
-        self.storage.get_file_path(&evidence.integrity_hash)
+        Ok(self.storage.get_file_path(&evidence.integrity_hash))
     }
 
     /// Read evidence file content.
@@ -283,7 +283,7 @@ mod tests {
 
         let metadata = manager.metadata(&evidence).unwrap();
         assert_eq!(metadata.size_bytes, data.len() as u64);
-        assert_eq!(media_type, Some("text/plain".to_string()));
+        assert_eq!(metadata.mime_type, Some("text/plain".to_string()));
     }
 
     #[test]

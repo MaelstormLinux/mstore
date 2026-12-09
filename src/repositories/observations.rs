@@ -499,6 +499,7 @@ fn json_to_attribute_value(value: &Value) -> Option<AttributeValue> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::repositories::RepositoryAccess;
     use crate::config::StoreConfig;
     use crate::database::Database;
     use mcore::intelligence::attribute::AttributeValue;
@@ -731,7 +732,7 @@ mod tests {
             .build()
             .unwrap();
 
-        repo.create_in_investigation(&inv_id, observation).unwrap();
+        repo.create_in_investigation(&inv_id, observation.clone()).unwrap();
 
         let fetched = repo.get(&observation.id).unwrap().unwrap();
         assert_eq!(fetched.attribute("resolver").unwrap().value().as_string(), Some("8.8.8.8"));
