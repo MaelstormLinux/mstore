@@ -3,29 +3,27 @@
 use mstore::{
     config::StoreConfig,
     database::Database,
-    repositories::{
-        investigations::{Investigation, InvestigationFilter, InvestigationStatus},
-        entities::{Entity, EntityFilter, EntityRepository},
-        relationships::{Relationship, RelationshipFilter, RelationshipRepository},
-        observations::{Observation, ObservationFilter, ObservationRepository},
-        sources::{Source, SourceFilter, SourceRepository},
-        evidence::{EvidenceReference, EvidenceFilter, EvidenceRepository},
-    },
-    search::{SearchEngine, SearchQuery, SearchResultType},
-    utilities::validation::ValidationBuilder,
+    RepositoryAccess,
+    SearchEngine,
+    SearchQuery,
+    SearchResultType,
+    ValidationBuilder,
+    Investigation,
+    InvestigationFilter,
+    InvestigationStatus,
+    Pagination,
+    SortOrder,
 };
 use mcore::{
     intelligence::{
         attribute::{Attribute, AttributeValue},
-        entity::{Entity, EntityBuilder, EntityType},
-        relationship::{Relationship, RelationshipBuilder, RelationshipType},
-        observation::{Observation, ObservationBuilder, ObservationType},
+        entity::{Entity, EntityType},
+        relationship::{Relationship, RelationshipType},
+        observation::{Observation, ObservationType},
     },
-    provenance::source::{Source, SourceBuilder, SourceType, SourceReliability},
-    evidence::reference::{EvidenceBuilder, EvidenceReference, EvidenceType},
-    evidence::integrity::{HashAlgorithm, IntegrityHash},
-    types::identifiers::{EntityId, EvidenceId, InvestigationId, ObservationId, RelationshipId, SourceId},
-    types::timestamps::Timestamp,
+    provenance::source::{Source, SourceType, SourceReliability},
+    evidence::reference::EvidenceType,
+    types::identifiers::{InvestigationId, SourceId},
 };
 use tempfile::TempDir;
 
@@ -130,7 +128,7 @@ fn test_full_investigation_workflow() {
     assert_eq!(relationships.items.len(), 1);
 
     // Test search
-    let engine = db.search();
+    let engine = SearchEngine::new(&db);
     let results = engine.search(SearchQuery::new()
         .investigation(inv_id)
         .result_types(vec![SearchResultType::Entity])
@@ -203,11 +201,11 @@ fn test_evidence_workflow() {
 fn test_pagination_and_filtering() {
     let (db, _temp_dir) = setup_store();
 
-    let inv_id = InvestigationId::new();
     let inv = Investigation::builder()
         .name("Pagination Test")
         .build()
         .unwrap();
+    let inv_id = inv.id;
     db.investigations().create(inv).unwrap();
 
     let source_id = SourceId::new();
@@ -232,37 +230,37 @@ fn test_pagination_and_filtering() {
     }
 
     // Test pagination
-    let page1 = db.entities().by_investigation(&inv_id, mstore::repositories::Pagination::new(0, 5)).unwrap();
+    let page1 = db.entities().by_investigation(&inv_id, Pagination::new(0, 5)).unwrap();
     assert_eq!(page1.items.len(), 5);
     assert!(page1.has_more());
 
-    let page2 = db.entities().by_investigation(&inv_id, mstore::repositories::Pagination::new(5, 5)).unwrap();
+    let page2 = db.entities().by_investigation(&inv_id, Pagination::new(5, 5)).unwrap();
     assert_eq!(page2.items.len(), 5);
     assert!(page2.has_more());
 
-    let page3 = db.entities().by_investigation(&inv_id, mstore::repositories::Pagination::new(10, 5)).unwrap();
+    let page3 = db.entities().by_investigation(&inv_id, Pagination::new(10, 5)).unwrap();
     assert_eq!(page3.items.len(), 5);
     assert!(page3.has_more());
 
-    let page4 = db.entities().by_investigation(&inv_id, mstore::repositories::Pagination::new(15, 5)).unwrap();
+    let page4 = db.entities().by_investigation(&inv_id, Pagination::new(15, 5)).unwrap();
     assert_eq!(page4.items.len(), 5);
     assert!(!page4.has_more());
 
     // Test filtering by type
-    let domains = db.entities().by_type(&inv_id, EntityType::Domain, mstore::repositories::Pagination::new(0, 100)).unwrap();
+    let domains = db.entities().by_type(&inv_id, EntityType::Domain, Pagination::new(0, 100)).unwrap();
     assert_eq!(domains.items.len(), 10);
 
-    let ips = db.entities().by_type(&inv_id, EntityType::IpAddress, mstore::repositories::Pagination::new(0, 100)).unwrap();
+    let ips = db.entities().by_type(&inv_id, EntityType::IpAddress, Pagination::new(0, 100)).unwrap();
     assert_eq!(ips.items.len(), 10);
 
     // Test investigation filtering
     let active_filter = InvestigationFilter::default().status(InvestigationStatus::Active);
     let archived_filter = InvestigationFilter::default().status(InvestigationStatus::Archived);
 
-    let active = db.investigations().list(active_filter, Default::default(), None, mstore::repositories::SortOrder::Desc).unwrap();
+    let active = db.investigations().list(active_filter, Default::default(), None, SortOrder::Desc).unwrap();
     assert_eq!(active.total, 1);
 
-    let archived = db.investigations().list(archived_filter, Default::default(), None, mstore::repositories::SortOrder::Desc).unwrap();
+    let archived = db.investigations().list(archived_filter, Default::default(), None, SortOrder::Desc).unwrap();
     assert_eq!(archived.total, 0);
 }
 
@@ -270,32 +268,24 @@ fn test_pagination_and_filtering() {
 fn test_transactions() {
     let (db, _temp_dir) = setup_store();
 
-    let inv_id = InvestigationId::new();
-
-    // Successful transaction
-    db.with_transaction(|tx| {
-        let inv = Investigation::builder()
-            .name("Transaction Test")
-            .build()
-            .unwrap();
-        // We can't directly use repositories in transaction, but we can use raw SQL
-        tx.execute(
-            "INSERT INTO investigations (id, name, created_at, updated_at, schema_version) VALUES (?, ?, ?, ?, ?)",
-            rusqlite::params![inv.id.to_string(), inv.name, inv.created_at.to_rfc3339(), inv.updated_at.to_rfc3339(), "0.1.0"]
-        )?;
-        Ok(())
-    }).unwrap();
+    // Create an investigation through the repository
+    let inv = Investigation::builder()
+        .name("Transaction Test")
+        .build()
+        .unwrap();
+    let inv_id = inv.id;
+    db.investigations().create(inv).unwrap();
 
     let fetched = db.investigations().get(&inv_id).unwrap();
     assert!(fetched.is_some());
 
     // Failed transaction (rollback)
-    let result = db.with_transaction(|tx| {
+    let result = db.transaction(|tx| {
         tx.execute(
             "INSERT INTO investigations (id, name, created_at, updated_at, schema_version) VALUES (?, ?, ?, ?, ?)",
-            rusqlite::params!["inv_rollback", "Will Rollback", "2024-01-01T00:00:00Z", "2024-01-01T00:00:00Z", "0.1.0"]
+            ("inv_rollback", "Will Rollback", "2024-01-01T00:00:00Z", "2024-01-01T00:00:00Z", "0.1.0")
         )?;
-        Err::<_, mstore::Error>(mstore::Error::transaction("intentional rollback"))
+        Err::<(), mstore::Error>(mstore::Error::transaction("intentional rollback"))
     });
 
     assert!(result.is_err());
@@ -303,6 +293,7 @@ fn test_transactions() {
     // Verify rollback worked
     let count: i64 = db.read_transaction(|tx| {
         tx.query_row("SELECT COUNT(*) FROM investigations WHERE id = ?", ["inv_rollback"], |row| row.get(0))
+            .map_err(mstore::Error::from)
     }).unwrap();
     assert_eq!(count, 0);
 }
@@ -394,11 +385,11 @@ fn test_concurrent_access() {
     for i in 0..10 {
         let db_clone = Arc::clone(&db);
         let handle = thread::spawn(move || {
-            let inv_id = InvestigationId::new();
             let inv = Investigation::builder()
                 .name(format!("Concurrent Test {}", i))
                 .build()
                 .unwrap();
+            let inv_id = inv.id;
             db_clone.investigations().create(inv).unwrap();
 
             // Read back
@@ -413,7 +404,7 @@ fn test_concurrent_access() {
     }
 
     // Verify all investigations were created
-    let all = db.investigations().list(InvestigationFilter::default(), mstore::repositories::Pagination::new(0, 100), None, mstore::repositories::SortOrder::Desc).unwrap();
+    let all = db.investigations().list(InvestigationFilter::default(), Pagination::new(0, 100), None, SortOrder::Desc).unwrap();
     assert_eq!(all.total, 10);
 }
 

@@ -127,7 +127,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     println!("Search results for 'example': {}", results.total);
     for result in &results.items {
-        println!("  - [{}] {} ({})", result.result_type, result.title, result.id);
+        println!("  - [{:?}] {} ({})", result.result_type, result.title, result.id);
     }
 
     // Archive the investigation

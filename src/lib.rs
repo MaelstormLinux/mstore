@@ -32,9 +32,9 @@
 //!     let investigations = store
 //!         .investigations()
 //!         .list(mstore::repositories::investigations::InvestigationFilter::default(),
-//!               mstore::repositories::Pagination::default(),
+//!               mstore::Pagination::default(),
 //!               None,
-//!               mstore::repositories::SortOrder::Desc)?;
+//!               mstore::SortOrder::Desc)?;
 //!
 //!     println!("Found {} investigations", investigations.total);
 //!     Ok(())

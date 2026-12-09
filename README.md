@@ -22,7 +22,7 @@
 
 ## Architecture
 
-```
+```text
 mstore/
 ├── src/
 │   ├── lib.rs                 # Main library entry point
@@ -88,7 +88,7 @@ mcore = { path = "../mcore" }
 
 Basic usage:
 
-```rust
+```rust,ignore
 use mstore::{Store, StoreConfig};
 use mcore::{
     intelligence::{entity::{Entity, EntityBuilder, EntityType}, attribute::AttributeValue},
@@ -136,7 +136,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Configuration
 
-```rust
+```rust,ignore
 use mstore::StoreConfig;
 
 let config = StoreConfig::default()
@@ -167,7 +167,7 @@ let store = Store::open(config)?;
 
 mstore provides content-addressed, filesystem-backed evidence storage:
 
-```rust
+```rust,ignore
 use mstore::evidence::EvidenceManager;
 use mcore::evidence::reference::EvidenceType;
 use mcore::types::identifiers::{InvestigationId, SourceId};
@@ -204,7 +204,7 @@ let content = evidence_mgr.read_evidence(&evidence)?;
 
 ## Backup and Restoration
 
-```rust
+```rust,ignore
 use mstore::backup::{BackupManager, RestoreManager};
 use mstore::config::BackupConfig;
 
@@ -225,7 +225,7 @@ restore_mgr.restore_from_archive(std::path::Path::new("/backups/2024-01-15.tar.g
 
 ## Search and Query
 
-```rust
+```rust,ignore
 use mstore::search::{SearchEngine, SearchQuery, SearchResultType};
 
 let engine = store.search();
@@ -258,7 +258,7 @@ let results = engine.quick_search("malware", Some(investigation_id), 10)?;
 
 mstore includes a migration system for schema evolution:
 
-```rust
+```rust,ignore
 use mstore::database::migrations::{MigrationManager, MigrationAddFts, MigrationAddAuditLog};
 
 let manager = MigrationManager::new()
