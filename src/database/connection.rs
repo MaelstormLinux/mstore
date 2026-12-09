@@ -57,9 +57,8 @@ impl DatabaseConnection {
         let conn = Connection::open_with_flags(&config.database_path, flags)?;
 
         // Configure connection (read-only subset)
-        conn.execute("PRAGMA foreign_keys = ON", [])?;
         if config.foreign_keys {
-            conn.execute("PRAGMA foreign_keys = ON", [])?;
+            conn.pragma_update(None, "foreign_keys", &"ON")?;
         }
 
         // Verify schema compatibility
@@ -81,38 +80,42 @@ impl DatabaseConnection {
     fn configure_connection(conn: &Connection, config: &StoreConfig) -> Result<()> {
         // Enable foreign keys
         if config.foreign_keys {
-            conn.execute("PRAGMA foreign_keys = ON", [])?;
+            conn.pragma_update(None, "foreign_keys", &"ON")?;
         }
 
         // Set journal mode
         if config.wal_mode {
-            conn.execute("PRAGMA journal_mode = WAL", [])?;
+            conn.pragma_update(None, "journal_mode", &"WAL")?;
         } else {
-            conn.execute("PRAGMA journal_mode = DELETE", [])?;
+            conn.pragma_update(None, "journal_mode", &"DELETE")?;
         }
 
         // Set busy timeout
-        conn.execute(
-            &format!("PRAGMA busy_timeout = {}", config.busy_timeout_ms),
-            [],
+        conn.pragma_update(
+            None,
+            "busy_timeout",
+            &config.busy_timeout_ms.to_string(),
         )?;
 
         // Set page size (must be set before any tables created)
-        conn.execute(
-            &format!("PRAGMA page_size = {}", config.page_size),
-            [],
+        conn.pragma_update(
+            None,
+            "page_size",
+            &config.page_size.to_string(),
         )?;
 
         // Set cache size
-        conn.execute(
-            &format!("PRAGMA cache_size = {}", config.cache_size),
-            [],
+        conn.pragma_update(
+            None,
+            "cache_size",
+            &config.cache_size.to_string(),
         )?;
 
         // Set synchronous mode
-        conn.execute(
-            &format!("PRAGMA synchronous = {}", config.synchronous),
-            [],
+        conn.pragma_update(
+            None,
+            "synchronous",
+            &config.synchronous.to_string(),
         )?;
 
         // Enable query optimizer
