@@ -1,0 +1,51 @@
+[licenses]
+# Allow common open-source licenses used by dependencies
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Unlicense",
+    "0BSD",
+    "Zlib",
+    "MPL-2.0",
+    "Unicode-3.0",
+    "Apache-2.0 WITH LLVM-exception",
+]
+
+# Deny copyleft licenses that could be problematic
+deny = [
+    "GPL-2.0",
+    "GPL-3.0",
+    "LGPL-2.1",
+    "LGPL-3.0",
+    "AGPL-3.0",
+]
+
+[licenses.allow-osi-unknown]
+# Allow licenses not recognized by OSI but commonly used
+allow = true
+
+[bans]
+# Ban specific crates if needed
+# deny = ["crate-name"]
+
+# Multiple versions warning
+multiple-versions = "warn"
+highlight = "all"
+
+[sources]
+# Only allow crates.io
+allow-unknown-registry = false
+
+[advisories]
+# Vulnerability database to use
+db = "rustsec"
+db-path = ""
+
+# Severity levels to ignore
+ignore = []
+
+# Path to optional advisory database
+# path = "path/to/advisory-db"
