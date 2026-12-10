@@ -4,7 +4,8 @@ use crate::database::Database;
 use crate::error::{Error, Result};
 use crate::repositories::investigations::{PaginatedResult, Pagination, SortOrder};
 use indexmap::IndexMap;
-use mcore::intelligence::attribute::{Attribute, AttributeValue};
+    use mcore::intelligence::attribute::{Attribute, AttributeValue};
+use mcore::intelligence::entity::{Entity, EntityType};
 use mcore::intelligence::relationship::{Relationship, RelationshipType};
 use mcore::types::identifiers::{
     EntityId, InvestigationId, ObservationId, RelationshipId, SourceId,
@@ -81,34 +82,10 @@ impl<'a> RelationshipRepository<'a> {
         Self { db }
     }
 
-    /// Create a new relationship.
-    pub fn create(&self, relationship: Relationship) -> Result<Relationship> {
-        self.db.with_connection(|conn| {
-            let observation_ids_json = serde_json::to_string(&relationship.observation_ids)?;
-            let source_ids_json = serde_json::to_string(&relationship.source_ids)?;
-            let attributes_json = attributes_to_json(&relationship.attributes)?;
-
-            conn.execute(
-                "INSERT INTO relationships (id, investigation_id, relationship_type, source_entity_id, target_entity_id, description, observation_ids, source_ids, created_at, updated_at, schema_version, custom_type, attributes)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                params![
-                    relationship.id.to_string(),
-                    relationship.id.to_string(), // investigation_id - should be separate
-                    relationship.relationship_type.to_string().to_lowercase(),
-                    relationship.source_entity_id.to_string(),
-                    relationship.target_entity_id.to_string(),
-                    relationship.description,
-                    observation_ids_json,
-                    source_ids_json,
-                    relationship.created_at.to_rfc3339(),
-                    relationship.updated_at.to_rfc3339(),
-                    relationship.schema_version.to_string(),
-                    relationship.custom_type,
-                    attributes_json,
-                ],
-            )?;
-            Ok(relationship)
-        })
+    /// Create a new relationship in an investigation.
+    /// Use create_in_investigation instead.
+    pub fn create(&self, _relationship: Relationship) -> Result<Relationship> {
+        Err(Error::validation("create requires investigation_id, use create_in_investigation"))
     }
 
     /// Create a relationship in an investigation.
@@ -171,10 +148,9 @@ impl<'a> RelationshipRepository<'a> {
             let attributes_json = attributes_to_json(&updated.attributes)?;
 
             let rows = conn.execute(
-                "UPDATE relationships SET investigation_id = ?, relationship_type = ?, source_entity_id = ?, target_entity_id = ?, description = ?, observation_ids = ?, source_ids = ?, updated_at = ?, schema_version = ?, custom_type = ?, attributes = ?
+                "UPDATE relationships SET relationship_type = ?, source_entity_id = ?, target_entity_id = ?, description = ?, observation_ids = ?, source_ids = ?, updated_at = ?, schema_version = ?, custom_type = ?, attributes = ?
                  WHERE id = ?",
                 params![
-                    updated.id.to_string(), // investigation_id
                     updated.relationship_type.to_string().to_lowercase(),
                     updated.source_entity_id.to_string(),
                     updated.target_entity_id.to_string(),
@@ -617,13 +593,14 @@ fn json_to_attribute_value(value: &Value) -> Option<AttributeValue> {
     }
 }
 
-#[cfg(test)]
+    #[cfg(test)]
 mod tests {
     use super::*;
     use crate::config::StoreConfig;
     use crate::database::Database;
-    use crate::repositories::RepositoryAccess;
+    use crate::repositories::{investigations::Investigation, RepositoryAccess};
     use mcore::intelligence::attribute::AttributeValue;
+    use mcore::intelligence::entity::{Entity, EntityType};
     use mcore::intelligence::relationship::{Relationship, RelationshipType};
     use mcore::types::identifiers::{
         EntityId, InvestigationId, ObservationId, RelationshipId, SourceId,
@@ -640,21 +617,47 @@ mod tests {
         Database::open(config).unwrap()
     }
 
-    #[test]
-    fn test_create_relationship() {
+    fn setup_db_with_investigation() -> (Database, InvestigationId, EntityId, EntityId) {
         let db = setup_db();
-        let repo = db.relationships();
-
         let inv_id = InvestigationId::new();
         let source_entity = EntityId::new();
         let target_entity = EntityId::new();
-        let source_id = SourceId::new();
+
+        let inv = Investigation::builder()
+            .id(inv_id)
+            .name("Test Investigation")
+            .build()
+            .unwrap();
+        db.investigations().create(inv).unwrap();
+
+        let source_ent = Entity::builder()
+            .id(source_entity)
+            .entity_type(EntityType::Domain)
+            .name("source.example.org")
+            .build()
+            .unwrap();
+        db.entities().create_in_investigation(&inv_id, source_ent).unwrap();
+
+        let target_ent = Entity::builder()
+            .id(target_entity)
+            .entity_type(EntityType::IpAddress)
+            .name("192.0.2.1")
+            .build()
+            .unwrap();
+        db.entities().create_in_investigation(&inv_id, target_ent).unwrap();
+
+        (db, inv_id, source_entity, target_entity)
+    }
+
+    #[test]
+    fn test_create_relationship() {
+        let (db, inv_id, source_entity, target_entity) = setup_db_with_investigation();
+        let repo = db.relationships();
 
         let relationship = Relationship::builder()
             .relationship_type(RelationshipType::ResolvesTo)
             .source_entity_id(source_entity)
             .target_entity_id(target_entity)
-            .source(source_id)
             .build()
             .unwrap();
 
@@ -666,12 +669,8 @@ mod tests {
 
     #[test]
     fn test_get_relationship() {
-        let db = setup_db();
+        let (db, inv_id, source_entity, target_entity) = setup_db_with_investigation();
         let repo = db.relationships();
-
-        let inv_id = InvestigationId::new();
-        let source_entity = EntityId::new();
-        let target_entity = EntityId::new();
 
         let relationship = Relationship::builder()
             .relationship_type(RelationshipType::ResolvesTo)
@@ -689,11 +688,8 @@ mod tests {
 
     #[test]
     fn test_same_source_target_fails() {
-        let db = setup_db();
+        let (db, inv_id, entity, _) = setup_db_with_investigation();
         let repo = db.relationships();
-
-        let inv_id = InvestigationId::new();
-        let entity = EntityId::new();
 
         let relationship = Relationship::builder()
             .relationship_type(RelationshipType::ResolvesTo)
@@ -706,12 +702,8 @@ mod tests {
 
     #[test]
     fn test_delete_relationship() {
-        let db = setup_db();
+        let (db, inv_id, source_entity, target_entity) = setup_db_with_investigation();
         let repo = db.relationships();
-
-        let inv_id = InvestigationId::new();
-        let source_entity = EntityId::new();
-        let target_entity = EntityId::new();
 
         let relationship = Relationship::builder()
             .relationship_type(RelationshipType::ResolvesTo)
@@ -730,12 +722,8 @@ mod tests {
 
     #[test]
     fn test_list_by_investigation() {
-        let db = setup_db();
+        let (db, inv_id, source_entity, target_entity) = setup_db_with_investigation();
         let repo = db.relationships();
-
-        let inv_id = InvestigationId::new();
-        let source_entity = EntityId::new();
-        let target_entity = EntityId::new();
 
         for i in 0..5 {
             let relationship = Relationship::builder()
@@ -753,12 +741,8 @@ mod tests {
 
     #[test]
     fn test_by_source_entity() {
-        let db = setup_db();
+        let (db, inv_id, source_entity, target_entity) = setup_db_with_investigation();
         let repo = db.relationships();
-
-        let inv_id = InvestigationId::new();
-        let source_entity = EntityId::new();
-        let target_entity = EntityId::new();
 
         for i in 0..3 {
             let relationship = Relationship::builder()
@@ -776,12 +760,8 @@ mod tests {
 
     #[test]
     fn test_by_target_entity() {
-        let db = setup_db();
+        let (db, inv_id, source_entity, target_entity) = setup_db_with_investigation();
         let repo = db.relationships();
-
-        let inv_id = InvestigationId::new();
-        let source_entity = EntityId::new();
-        let target_entity = EntityId::new();
 
         for i in 0..3 {
             let relationship = Relationship::builder()
@@ -799,12 +779,8 @@ mod tests {
 
     #[test]
     fn test_between_entities() {
-        let db = setup_db();
+        let (db, inv_id, source_entity, target_entity) = setup_db_with_investigation();
         let repo = db.relationships();
-
-        let inv_id = InvestigationId::new();
-        let source_entity = EntityId::new();
-        let target_entity = EntityId::new();
 
         for i in 0..3 {
             let relationship = Relationship::builder()
@@ -823,13 +799,8 @@ mod tests {
 
     #[test]
     fn test_add_observation() {
-        let db = setup_db();
+        let (db, inv_id, source_entity, target_entity) = setup_db_with_investigation();
         let repo = db.relationships();
-
-        let inv_id = InvestigationId::new();
-        let source_entity = EntityId::new();
-        let target_entity = EntityId::new();
-        let obs_id = ObservationId::new();
 
         let relationship = Relationship::builder()
             .relationship_type(RelationshipType::ResolvesTo)
@@ -841,6 +812,7 @@ mod tests {
 
         repo.create_in_investigation(&inv_id, relationship).unwrap();
 
+        let obs_id = ObservationId::new();
         let updated = repo.add_observation(&id, obs_id).unwrap();
         assert_eq!(updated.observation_ids().len(), 1);
         assert_eq!(updated.observation_ids()[0], obs_id);
@@ -848,12 +820,9 @@ mod tests {
 
     #[test]
     fn test_add_source() {
-        let db = setup_db();
+        let (db, inv_id, source_entity, target_entity) = setup_db_with_investigation();
         let repo = db.relationships();
 
-        let inv_id = InvestigationId::new();
-        let source_entity = EntityId::new();
-        let target_entity = EntityId::new();
         let source1 = SourceId::new();
         let source2 = SourceId::new();
 
@@ -874,12 +843,8 @@ mod tests {
 
     #[test]
     fn test_relationship_attributes() {
-        let db = setup_db();
+        let (db, inv_id, source_entity, target_entity) = setup_db_with_investigation();
         let repo = db.relationships();
-
-        let inv_id = InvestigationId::new();
-        let source_entity = EntityId::new();
-        let target_entity = EntityId::new();
 
         let relationship = Relationship::builder()
             .relationship_type(RelationshipType::ResolvesTo)

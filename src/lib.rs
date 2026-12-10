@@ -228,32 +228,34 @@ impl Clone for Store {
     }
 }
 
-#[cfg(test)]
+    #[cfg(test)]
 mod tests {
     use super::*;
     use crate::config::StoreConfig;
     use tempfile::TempDir;
 
-    fn setup_store() -> Store {
+    #[test]
+    fn test_store_open() {
         let temp_dir = TempDir::new().unwrap();
         let db_path = temp_dir.path().join("test.db");
         let evidence_path = temp_dir.path().join("evidence");
 
         let config = StoreConfig::new().database_path(&db_path).evidence_path(&evidence_path);
 
-        Store::open(config).unwrap()
-    }
-
-    #[test]
-    fn test_store_open() {
-        let store = setup_store();
+        let store = Store::open(config).unwrap();
         assert!(store.database().connection().database_path().exists());
         assert!(store.evidence_manager().is_some());
     }
 
     #[test]
     fn test_store_repositories() {
-        let store = setup_store();
+        let temp_dir = TempDir::new().unwrap();
+        let db_path = temp_dir.path().join("test.db");
+        let evidence_path = temp_dir.path().join("evidence");
+
+        let config = StoreConfig::new().database_path(&db_path).evidence_path(&evidence_path);
+
+        let store = Store::open(config).unwrap();
 
         // Test that all repositories are accessible
         let _inv_repo = store.investigations();
@@ -266,25 +268,49 @@ mod tests {
 
     #[test]
     fn test_store_search() {
-        let store = setup_store();
+        let temp_dir = TempDir::new().unwrap();
+        let db_path = temp_dir.path().join("test.db");
+        let evidence_path = temp_dir.path().join("evidence");
+
+        let config = StoreConfig::new().database_path(&db_path).evidence_path(&evidence_path);
+
+        let store = Store::open(config).unwrap();
         let _engine = store.search();
     }
 
     #[test]
     fn test_store_backup_manager() {
-        let store = setup_store();
+        let temp_dir = TempDir::new().unwrap();
+        let db_path = temp_dir.path().join("test.db");
+        let evidence_path = temp_dir.path().join("evidence");
+
+        let config = StoreConfig::new().database_path(&db_path).evidence_path(&evidence_path);
+
+        let store = Store::open(config).unwrap();
         let _backup_mgr = store.backup_manager();
     }
 
     #[test]
     fn test_store_restore_manager() {
-        let store = setup_store();
+        let temp_dir = TempDir::new().unwrap();
+        let db_path = temp_dir.path().join("test.db");
+        let evidence_path = temp_dir.path().join("evidence");
+
+        let config = StoreConfig::new().database_path(&db_path).evidence_path(&evidence_path);
+
+        let store = Store::open(config).unwrap();
         let _restore_mgr = store.restore_manager();
     }
 
     #[test]
     fn test_store_clone() {
-        let store = setup_store();
+        let temp_dir = TempDir::new().unwrap();
+        let db_path = temp_dir.path().join("test.db");
+        let evidence_path = temp_dir.path().join("evidence");
+
+        let config = StoreConfig::new().database_path(&db_path).evidence_path(&evidence_path);
+
+        let store = Store::open(config).unwrap();
         let cloned = store.clone();
         assert_eq!(store.config().database_path, cloned.config().database_path);
     }

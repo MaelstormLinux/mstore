@@ -368,7 +368,7 @@ mod tests {
         let result = ValidationBuilder::new()
             .check(true, "should not error")
             .check(false, "first error")
-            .check_with(&10, |v| if *v < 5 { Some("too small".to_string()) } else { None })
+            .check_with(&3, |v| if *v < 5 { Some("too small".to_string()) } else { None })
             .build();
 
         assert!(result.is_err());

@@ -339,14 +339,15 @@ mod tests {
 
         let config = StoreConfig::new().database_path(&db_path).evidence_path(&evidence_path);
 
-        // Should fail because database directory doesn't exist yet
-        let result = config.validate();
-        assert!(result.is_err());
-
-        // Create directories and try again
-        config.ensure_directories().unwrap();
+        // Should pass because database directory (temp_dir) exists
         let result = config.validate();
         assert!(result.is_ok());
+
+        // Test with non-existent parent directory
+        let nonexistent_path = temp_dir.path().join("nonexistent").join("test.db");
+        let config2 = StoreConfig::new().database_path(&nonexistent_path).evidence_path(&evidence_path);
+        let result2 = config2.validate();
+        assert!(result2.is_err());
     }
 
     #[test]

@@ -4,9 +4,11 @@ use crate::database::Database;
 use crate::error::{Error, Result};
 use crate::repositories::investigations::{PaginatedResult, Pagination, SortOrder};
 use indexmap::IndexMap;
-use mcore::intelligence::attribute::{Attribute, AttributeValue};
+    use mcore::intelligence::attribute::{Attribute, AttributeValue};
+use mcore::intelligence::entity::{Entity, EntityType};
 use mcore::intelligence::observation::{Observation, ObservationType};
 use mcore::provenance::confidence::Confidence;
+use mcore::provenance::source::{Source, SourceType};
 use mcore::types::identifiers::{EntityId, InvestigationId, ObservationId, SourceId};
 use mcore::types::timestamps::Timestamp;
 use mcore::types::version::SchemaVersion;
@@ -74,32 +76,10 @@ impl<'a> ObservationRepository<'a> {
         Self { db }
     }
 
-    /// Create a new observation.
-    pub fn create(&self, observation: Observation) -> Result<Observation> {
-        self.db.with_connection(|conn| {
-            let attributes_json = attributes_to_json(&observation.attributes)?;
-            let confidence_json = observation.confidence.as_ref().map(|c| serde_json::to_string(c)).transpose()?;
-
-            conn.execute(
-                "INSERT INTO observations (id, investigation_id, observation_type, subject_entity_id, observed_value, description, source_id, collected_at, confidence, schema_version, custom_type, attributes)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                params![
-                    observation.id.to_string(),
-                    observation.id.to_string(), // investigation_id - should be separate
-                    observation.observation_type.to_string().to_lowercase(),
-                    observation.subject_entity_id.to_string(),
-                    serde_json::to_string(&observation.observed_value)?,
-                    observation.description,
-                    observation.source_id.to_string(),
-                    observation.collected_at.to_rfc3339(),
-                    confidence_json,
-                    observation.schema_version.to_string(),
-                    observation.custom_type,
-                    attributes_json,
-                ],
-            )?;
-            Ok(observation)
-        })
+    /// Create a new observation in an investigation.
+    /// Use create_in_investigation instead.
+    pub fn create(&self, _observation: Observation) -> Result<Observation> {
+        Err(Error::validation("create requires investigation_id, use create_in_investigation"))
     }
 
     /// Create an observation in an investigation.
@@ -157,10 +137,9 @@ impl<'a> ObservationRepository<'a> {
             let confidence_json = observation.confidence.as_ref().map(|c| serde_json::to_string(c)).transpose()?;
 
             let rows = conn.execute(
-                "UPDATE observations SET investigation_id = ?, observation_type = ?, subject_entity_id = ?, observed_value = ?, description = ?, source_id = ?, collected_at = ?, confidence = ?, schema_version = ?, custom_type = ?, attributes = ?
+                "UPDATE observations SET observation_type = ?, subject_entity_id = ?, observed_value = ?, description = ?, source_id = ?, collected_at = ?, confidence = ?, schema_version = ?, custom_type = ?, attributes = ?
                  WHERE id = ?",
                 params![
-                    observation.id.to_string(), // investigation_id
                     observation.observation_type.to_string().to_lowercase(),
                     observation.subject_entity_id.to_string(),
                     serde_json::to_string(&observation.observed_value)?,
@@ -545,15 +524,17 @@ fn json_to_attribute_value(value: &Value) -> Option<AttributeValue> {
     }
 }
 
-#[cfg(test)]
+    #[cfg(test)]
 mod tests {
     use super::*;
     use crate::config::StoreConfig;
     use crate::database::Database;
-    use crate::repositories::RepositoryAccess;
+    use crate::repositories::{investigations::Investigation, RepositoryAccess};
     use mcore::intelligence::attribute::AttributeValue;
+    use mcore::intelligence::entity::{Entity, EntityType};
     use mcore::intelligence::observation::{Observation, ObservationType};
     use mcore::provenance::confidence::{Confidence, ConfidenceLevel};
+    use mcore::provenance::source::{Source, SourceType};
     use mcore::types::identifiers::{EntityId, InvestigationId, ObservationId, SourceId};
     use tempfile::TempDir;
 
@@ -567,14 +548,43 @@ mod tests {
         Database::open(config).unwrap()
     }
 
-    #[test]
-    fn test_create_observation() {
+    fn setup_db_with_investigation() -> (Database, InvestigationId, EntityId, SourceId) {
         let db = setup_db();
-        let repo = db.observations();
-
         let inv_id = InvestigationId::new();
         let entity_id = EntityId::new();
         let source_id = SourceId::new();
+
+        let inv = Investigation::builder()
+            .id(inv_id)
+            .name("Test Investigation")
+            .build()
+            .unwrap();
+        db.investigations().create(inv).unwrap();
+
+        let entity = Entity::builder()
+            .id(entity_id)
+            .entity_type(EntityType::Domain)
+            .name("test.example.org")
+            .source(source_id)
+            .build()
+            .unwrap();
+        db.entities().create_in_investigation(&inv_id, entity).unwrap();
+
+        let source = Source::builder()
+            .id(source_id)
+            .source_type(SourceType::Web)
+            .name("Test Source")
+            .build()
+            .unwrap();
+        db.sources().create(source).unwrap();
+
+        (db, inv_id, entity_id, source_id)
+    }
+
+    #[test]
+    fn test_create_observation() {
+        let (db, inv_id, entity_id, source_id) = setup_db_with_investigation();
+        let repo = db.observations();
 
         let observation = Observation::builder()
             .observation_type(ObservationType::DnsResolution)
@@ -593,12 +603,8 @@ mod tests {
 
     #[test]
     fn test_get_observation() {
-        let db = setup_db();
+        let (db, inv_id, entity_id, source_id) = setup_db_with_investigation();
         let repo = db.observations();
-
-        let inv_id = InvestigationId::new();
-        let entity_id = EntityId::new();
-        let source_id = SourceId::new();
 
         let observation = Observation::builder()
             .observation_type(ObservationType::DnsResolution)
@@ -618,12 +624,8 @@ mod tests {
 
     #[test]
     fn test_delete_observation() {
-        let db = setup_db();
+        let (db, inv_id, entity_id, source_id) = setup_db_with_investigation();
         let repo = db.observations();
-
-        let inv_id = InvestigationId::new();
-        let entity_id = EntityId::new();
-        let source_id = SourceId::new();
 
         let observation = Observation::builder()
             .observation_type(ObservationType::DnsResolution)
@@ -644,12 +646,8 @@ mod tests {
 
     #[test]
     fn test_list_by_investigation() {
-        let db = setup_db();
+        let (db, inv_id, entity_id, source_id) = setup_db_with_investigation();
         let repo = db.observations();
-
-        let inv_id = InvestigationId::new();
-        let entity_id = EntityId::new();
-        let source_id = SourceId::new();
 
         for i in 0..5 {
             let observation = Observation::builder()
@@ -669,12 +667,8 @@ mod tests {
 
     #[test]
     fn test_by_subject_entity() {
-        let db = setup_db();
+        let (db, inv_id, entity_id, source_id) = setup_db_with_investigation();
         let repo = db.observations();
-
-        let inv_id = InvestigationId::new();
-        let entity_id = EntityId::new();
-        let source_id = SourceId::new();
 
         for i in 0..3 {
             let observation = Observation::builder()
@@ -694,12 +688,8 @@ mod tests {
 
     #[test]
     fn test_by_type() {
-        let db = setup_db();
+        let (db, inv_id, entity_id, source_id) = setup_db_with_investigation();
         let repo = db.observations();
-
-        let inv_id = InvestigationId::new();
-        let entity_id = EntityId::new();
-        let source_id = SourceId::new();
 
         let observation = Observation::builder()
             .observation_type(ObservationType::DnsResolution)
@@ -732,12 +722,8 @@ mod tests {
 
     #[test]
     fn test_set_confidence() {
-        let db = setup_db();
+        let (db, inv_id, entity_id, source_id) = setup_db_with_investigation();
         let repo = db.observations();
-
-        let inv_id = InvestigationId::new();
-        let entity_id = EntityId::new();
-        let source_id = SourceId::new();
 
         let observation = Observation::builder()
             .observation_type(ObservationType::DnsResolution)
@@ -761,12 +747,8 @@ mod tests {
 
     #[test]
     fn test_observation_attributes() {
-        let db = setup_db();
+        let (db, inv_id, entity_id, source_id) = setup_db_with_investigation();
         let repo = db.observations();
-
-        let inv_id = InvestigationId::new();
-        let entity_id = EntityId::new();
-        let source_id = SourceId::new();
 
         let observation = Observation::builder()
             .observation_type(ObservationType::DnsResolution)
@@ -786,18 +768,16 @@ mod tests {
 
     #[test]
     fn test_filter_by_date_range() {
-        let db = setup_db();
+        let (db, inv_id, entity_id, source_id) = setup_db_with_investigation();
         let repo = db.observations();
 
-        let inv_id = InvestigationId::new();
-        let entity_id = EntityId::new();
-        let source_id = SourceId::new();
-
         let now = Timestamp::now();
+        let one_hour_ago = now - std::time::Duration::from_secs(3600);
+        let one_hour_future = now + std::time::Duration::from_secs(3600);
         let yesterday = now - std::time::Duration::from_secs(86400);
         let tomorrow = now + std::time::Duration::from_secs(86400);
 
-        // Create observation with past timestamp
+        // Create observation with past timestamp (outside range)
         let mut obs1 = Observation::builder()
             .observation_type(ObservationType::DnsResolution)
             .subject_entity_id(entity_id)
@@ -809,19 +789,31 @@ mod tests {
             .unwrap();
         repo.create_in_investigation(&inv_id, obs1).unwrap();
 
-        // Create observation with future timestamp
+        // Create observation with recent timestamp (within range)
         let mut obs2 = Observation::builder()
             .observation_type(ObservationType::DnsResolution)
             .subject_entity_id(entity_id)
             .observed_value(serde_json::json!({"ip": "192.0.2.2"}))
             .unwrap()
             .source_id(source_id)
-            .collected_at(tomorrow)
+            .collected_at(one_hour_ago)
             .build()
             .unwrap();
         repo.create_in_investigation(&inv_id, obs2).unwrap();
 
-        // Filter by date range
+        // Create observation with future timestamp (outside range)
+        let mut obs3 = Observation::builder()
+            .observation_type(ObservationType::DnsResolution)
+            .subject_entity_id(entity_id)
+            .observed_value(serde_json::json!({"ip": "192.0.2.3"}))
+            .unwrap()
+            .source_id(source_id)
+            .collected_at(tomorrow)
+            .build()
+            .unwrap();
+        repo.create_in_investigation(&inv_id, obs3).unwrap();
+
+        // Filter by date range - last 12 hours to next 12 hours
         let filter = ObservationFilter::default()
             .investigation_id(inv_id)
             .collected_after(now - std::time::Duration::from_secs(43200)) // 12 hours ago
@@ -830,6 +822,7 @@ mod tests {
         let result = repo
             .list(filter, Pagination::default(), Some("collected_at"), SortOrder::Desc)
             .unwrap();
-        assert_eq!(result.items.len(), 1); // Only the recent one
+        assert_eq!(result.items.len(), 1); // Only the recent one (1 hour ago)
+        assert_eq!(result.items[0].collected_at(), one_hour_ago);
     }
 }

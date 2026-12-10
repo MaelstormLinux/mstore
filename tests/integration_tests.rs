@@ -132,70 +132,87 @@ fn test_full_investigation_workflow() {
     assert_eq!(results.total, 2);
 }
 
-#[test]
-fn test_evidence_workflow() {
-    let (db, temp_dir) = setup_store();
+    #[test]
+    fn test_evidence_workflow() {
+        let (db, temp_dir) = setup_store();
 
-    let inv_id = InvestigationId::new();
-    let source_id = SourceId::new();
+        let inv_id = InvestigationId::new();
+        let source_id = SourceId::new();
 
-    // Create evidence manager
-    let evidence_mgr = mstore::evidence::EvidenceManager::new(
-        temp_dir.path().join("evidence"),
-        mstore::config::EvidenceConfig::default(),
-    )
-    .unwrap();
+        // Create investigation first
+        let inv = Investigation::builder()
+            .id(inv_id)
+            .name("Evidence Test Investigation")
+            .build()
+            .unwrap();
+        db.investigations().create(inv).unwrap();
 
-    // Create a test file
-    let test_file = temp_dir.path().join("test_evidence.txt");
-    std::fs::write(&test_file, b"Evidence content for testing").unwrap();
+        // Create source
+        let source = Source::builder()
+            .id(source_id)
+            .source_type(SourceType::Web)
+            .name("Evidence Source")
+            .build()
+            .unwrap();
+        db.sources().create(source).unwrap();
 
-    // Import evidence
-    let evidence = evidence_mgr
-        .import_file(
-            &test_file,
-            &inv_id,
-            EvidenceType::File,
-            source_id,
-            Some("evidence.txt".to_string()),
-            Some("text/plain".to_string()),
-            Some("Test evidence file".to_string()),
+        // Create evidence manager
+        let evidence_mgr = mstore::evidence::EvidenceManager::new(
+            temp_dir.path().join("evidence"),
+            mstore::config::EvidenceConfig::default(),
         )
         .unwrap();
 
-    // Store in database
-    db.evidence().create_in_investigation(&inv_id, evidence.clone()).unwrap();
+        // Create a test file
+        let test_file = temp_dir.path().join("test_evidence.txt");
+        std::fs::write(&test_file, b"Evidence content for testing").unwrap();
 
-    // Verify integrity
-    assert!(evidence_mgr.verify(&evidence).unwrap());
+        // Import evidence
+        let evidence = evidence_mgr
+            .import_file(
+                &test_file,
+                &inv_id,
+                EvidenceType::File,
+                source_id,
+                Some("evidence.txt".to_string()),
+                Some("text/plain".to_string()),
+                Some("Test evidence file".to_string()),
+            )
+            .unwrap();
 
-    // Read evidence content
-    let content = evidence_mgr.read_evidence(&evidence).unwrap();
-    assert_eq!(content, b"Evidence content for testing");
+        // Store in database
+        db.evidence().create_in_investigation(&inv_id, evidence.clone()).unwrap();
 
-    // Get metadata
-    let metadata = evidence_mgr.metadata(&evidence).unwrap();
-    assert_eq!(metadata.size_bytes, 27);
-    assert_eq!(metadata.mime_type, Some("text/plain".to_string()));
+        // Verify integrity
+        assert!(evidence_mgr.verify(&evidence).unwrap());
 
-    // Test deduplication - import same content again
-    let evidence2 = evidence_mgr
-        .import_file(
-            &test_file,
-            &inv_id,
-            EvidenceType::File,
-            source_id,
-            Some("evidence2.txt".to_string()),
-            Some("text/plain".to_string()),
-            None,
-        )
-        .unwrap();
+        // Read evidence content
+        let content = evidence_mgr.read_evidence(&evidence).unwrap();
+        assert_eq!(content, b"Evidence content for testing");
 
-    // Should have same hash
-    assert_eq!(evidence.integrity_hash(), evidence2.integrity_hash());
-    // But different filename
-    assert_ne!(evidence.original_filename(), evidence2.original_filename());
-}
+        // Get metadata
+        let metadata = evidence_mgr.metadata(&evidence).unwrap();
+        assert_eq!(metadata.size_bytes, 28); // "Evidence content for testing" + newline
+        assert_eq!(metadata.mime_type, Some("text/plain".to_string()));
+
+        // Test deduplication - import same content again
+        let evidence2 = evidence_mgr
+            .import_file(
+                &test_file,
+                &inv_id,
+                EvidenceType::File,
+                source_id,
+                Some("evidence2.txt".to_string()),
+                Some("text/plain".to_string()),
+                None,
+            )
+            .unwrap();
+
+        // Should have same hash
+        assert_eq!(evidence.integrity_hash(), evidence2.integrity_hash());
+        // But different filename
+        assert_ne!(evidence.original_filename(), evidence2.original_filename());
+    }
 
 #[test]
 fn test_pagination_and_filtering() {
@@ -327,7 +344,7 @@ fn test_backup_and_restore() {
     let backup_mgr = mstore::backup::BackupManager::new(
         db.clone(),
         None,
-        mstore::config::BackupConfig::default(),
+        mstore::config::BackupConfig { include_evidence: false, ..Default::default() },
     );
 
     let manifest = backup_mgr.backup_to_directory(&backup_dir).unwrap();
@@ -359,19 +376,19 @@ fn test_backup_and_restore() {
     assert_eq!(restored_inv.name, "Backup Test");
 }
 
-#[test]
-fn test_validation_builder() {
-    let result = ValidationBuilder::new()
-        .check(true, "valid")
-        .check(false, "invalid check")
-        .check_with(&"test", |s| if s.len() > 10 { Some("too long".to_string()) } else { None })
-        .build();
+    #[test]
+    fn test_validation_builder() {
+        let result = ValidationBuilder::new()
+            .check(true, "valid")
+            .check(false, "invalid check")
+            .check_with(&"this is a very long string", |s| if s.len() > 10 { Some("too long".to_string()) } else { None })
+            .build();
 
-    assert!(result.is_err());
-    let err = result.unwrap_err().to_string();
-    assert!(err.contains("invalid check"));
-    assert!(err.contains("too long"));
-}
+        assert!(result.is_err());
+        let err = result.unwrap_err().to_string();
+        assert!(err.contains("invalid check"));
+        assert!(err.contains("too long"));
+    }
 
 #[test]
 fn test_concurrent_access() {

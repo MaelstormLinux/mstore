@@ -187,7 +187,8 @@ mod tests {
         std::fs::write(&file, b"test").unwrap();
 
         let sanitized = sanitize_path(&file, base).unwrap();
-        assert_eq!(sanitized, file);
+        // On Windows, canonicalize adds \\?\ prefix, so compare canonicalized paths
+        assert_eq!(sanitized, file.canonicalize().unwrap());
     }
 
     #[test]

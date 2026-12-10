@@ -4,8 +4,9 @@ use crate::database::Database;
 use crate::error::{Error, Result};
 use crate::repositories::investigations::{PaginatedResult, Pagination, SortOrder};
 use indexmap::IndexMap;
-use mcore::intelligence::attribute::{Attribute, AttributeValue};
+    use mcore::intelligence::attribute::{Attribute, AttributeValue};
 use mcore::intelligence::entity::{Entity, EntityType};
+use mcore::provenance::source::{Source, SourceType};
 use mcore::types::identifiers::{EntityId, InvestigationId, SourceId};
 use mcore::types::timestamps::Timestamp;
 use mcore::types::version::SchemaVersion;
@@ -68,31 +69,10 @@ impl<'a> EntityRepository<'a> {
         Self { db }
     }
 
-    /// Create a new entity.
-    pub fn create(&self, entity: Entity) -> Result<Entity> {
-        self.db.with_connection(|conn| {
-            let source_ids_json = serde_json::to_string(&entity.source_ids)?;
-            let attributes_json = attributes_to_json(&entity.attributes)?;
-
-            conn.execute(
-                "INSERT INTO entities (id, investigation_id, entity_type, name, description, source_ids, created_at, updated_at, schema_version, custom_type, attributes)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                params![
-                    entity.id.to_string(),
-                    entity.id.to_string(), // This is wrong - investigation_id should be separate
-                    entity.entity_type.to_string().to_lowercase(),
-                    entity.name,
-                    entity.description,
-                    source_ids_json,
-                    entity.created_at.to_rfc3339(),
-                    entity.updated_at.to_rfc3339(),
-                    entity.schema_version.to_string(),
-                    entity.custom_type,
-                    attributes_json,
-                ],
-            )?;
-            Ok(entity)
-        })
+    /// Create a new entity in an investigation.
+    /// Use create_in_investigation instead.
+    pub fn create(&self, _entity: Entity) -> Result<Entity> {
+        Err(Error::validation("create requires investigation_id, use create_in_investigation"))
     }
 
     /// Create an entity with explicit investigation ID.
@@ -151,10 +131,9 @@ impl<'a> EntityRepository<'a> {
             let attributes_json = attributes_to_json(&updated.attributes)?;
 
             let rows = conn.execute(
-                "UPDATE entities SET investigation_id = ?, entity_type = ?, name = ?, description = ?, source_ids = ?, updated_at = ?, schema_version = ?, custom_type = ?, attributes = ?
+                "UPDATE entities SET entity_type = ?, name = ?, description = ?, source_ids = ?, updated_at = ?, schema_version = ?, custom_type = ?, attributes = ?
                  WHERE id = ?",
                 params![
-                    updated.id.to_string(), // investigation_id - this should be stored separately
                     updated.entity_type.to_string().to_lowercase(),
                     updated.name,
                     updated.description,
@@ -526,12 +505,12 @@ fn json_to_attribute_value(value: &Value) -> Option<AttributeValue> {
     }
 }
 
-#[cfg(test)]
+    #[cfg(test)]
 mod tests {
     use super::*;
     use crate::config::StoreConfig;
     use crate::database::Database;
-    use crate::repositories::RepositoryAccess;
+    use crate::repositories::{investigations::Investigation, RepositoryAccess};
     use mcore::intelligence::attribute::AttributeValue;
     use mcore::intelligence::entity::{Entity, EntityType};
     use mcore::types::identifiers::{EntityId, InvestigationId, SourceId};
@@ -547,12 +526,23 @@ mod tests {
         Database::open(config).unwrap()
     }
 
+    fn setup_db_with_investigation() -> (Database, InvestigationId) {
+        let db = setup_db();
+        let inv_id = InvestigationId::new();
+        let inv = Investigation::builder()
+            .id(inv_id)
+            .name("Test Investigation")
+            .build()
+            .unwrap();
+        db.investigations().create(inv).unwrap();
+        (db, inv_id)
+    }
+
     #[test]
     fn test_create_entity() {
-        let db = setup_db();
+        let (db, inv_id) = setup_db_with_investigation();
         let repo = db.entities();
 
-        let inv_id = InvestigationId::new();
         let source_id = SourceId::new();
 
         let entity = Entity::builder()
@@ -570,10 +560,9 @@ mod tests {
 
     #[test]
     fn test_get_entity() {
-        let db = setup_db();
+        let (db, inv_id) = setup_db_with_investigation();
         let repo = db.entities();
 
-        let inv_id = InvestigationId::new();
         let entity =
             Entity::builder().entity_type(EntityType::Domain).name("example.org").build().unwrap();
         let id = entity.id;
@@ -587,10 +576,9 @@ mod tests {
 
     #[test]
     fn test_update_entity() {
-        let db = setup_db();
+        let (db, inv_id) = setup_db_with_investigation();
         let repo = db.entities();
 
-        let inv_id = InvestigationId::new();
         let entity =
             Entity::builder().entity_type(EntityType::Domain).name("original.org").build().unwrap();
         let id = entity.id;
@@ -608,10 +596,9 @@ mod tests {
 
     #[test]
     fn test_delete_entity() {
-        let db = setup_db();
+        let (db, inv_id) = setup_db_with_investigation();
         let repo = db.entities();
 
-        let inv_id = InvestigationId::new();
         let entity = Entity::builder()
             .entity_type(EntityType::Domain)
             .name("to-delete.org")
@@ -628,10 +615,8 @@ mod tests {
 
     #[test]
     fn test_list_entities() {
-        let db = setup_db();
+        let (db, inv_id) = setup_db_with_investigation();
         let repo = db.entities();
-
-        let inv_id = InvestigationId::new();
 
         for i in 0..5 {
             let entity = Entity::builder()
@@ -648,10 +633,9 @@ mod tests {
 
     #[test]
     fn test_find_by_name_and_type() {
-        let db = setup_db();
+        let (db, inv_id) = setup_db_with_investigation();
         let repo = db.entities();
 
-        let inv_id = InvestigationId::new();
         let entity =
             Entity::builder().entity_type(EntityType::Domain).name("unique.org").build().unwrap();
 
@@ -669,10 +653,9 @@ mod tests {
 
     #[test]
     fn test_add_remove_source() {
-        let db = setup_db();
+        let (db, inv_id) = setup_db_with_investigation();
         let repo = db.entities();
 
-        let inv_id = InvestigationId::new();
         let source1 = SourceId::new();
         let source2 = SourceId::new();
 
@@ -702,10 +685,9 @@ mod tests {
 
     #[test]
     fn test_entity_attributes() {
-        let db = setup_db();
+        let (db, inv_id) = setup_db_with_investigation();
         let repo = db.entities();
 
-        let inv_id = InvestigationId::new();
         let entity = Entity::builder()
             .entity_type(EntityType::Domain)
             .name("attr-test.org")

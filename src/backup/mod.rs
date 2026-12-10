@@ -17,6 +17,7 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
 use walkdir::WalkDir;
+use hex;
 
 /// Backup manifest containing metadata about the backup.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -182,31 +183,44 @@ impl BackupManager {
 
                 let rows = stmt.query_map([], |row| {
                     let mut values = Vec::new();
-                    for (i, _) in column_names.iter().enumerate() {
-                        let val: Option<String> = row.get::<_, Option<String>>(i)?;
-                        values.push(val.unwrap_or_else(|| "NULL".to_string()));
+                    for i in 0..column_names.len() {
+                        // Try to get as string first, then as integer, then as blob
+                        let val: rusqlite::Result<Option<String>> = row.get(i);
+                        match val {
+                            Ok(Some(s)) => values.push(format!("'{}'", s.replace('\'', "''"))),
+                            Ok(None) => values.push("NULL".to_string()),
+                            Err(_) => {
+                                // Try integer
+                                let int_val: rusqlite::Result<Option<i64>> = row.get(i);
+                                match int_val {
+                                    Ok(Some(n)) => values.push(n.to_string()),
+                                    Ok(None) => values.push("NULL".to_string()),
+                                    Err(_) => {
+                                        // Try blob
+                                        let blob_val: rusqlite::Result<Option<Vec<u8>>> = row.get(i);
+                                        match blob_val {
+                                            Ok(Some(b)) => {
+                                                let hex = hex::encode(b);
+                                                values.push(format!("X'{}'", hex));
+                                            }
+                                            Ok(None) => values.push("NULL".to_string()),
+                                            Err(_) => values.push("NULL".to_string()),
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                     Ok(values)
                 })?;
 
                 for row in rows {
                     let values = row?;
-                    let escaped: Vec<String> = values
-                        .iter()
-                        .map(|v| {
-                            if v == "NULL" {
-                                v.clone()
-                            } else {
-                                format!("'{}'", v.replace('\'', "''"))
-                            }
-                        })
-                        .collect();
-
                     let insert = format!(
                         "INSERT INTO {} ({}) VALUES ({});\n",
                         table,
                         column_names.join(", "),
-                        escaped.join(", ")
+                        values.join(", ")
                     );
                     dump.extend_from_slice(insert.as_bytes());
                 }
@@ -426,8 +440,18 @@ impl RestoreManager {
     fn restore_database(&self, dump_path: &Path) -> Result<()> {
         let sql = fs::read_to_string(dump_path)?;
 
-        // Execute in a transaction
+        // Execute in a transaction - drop existing tables first
         self.db.transaction(|tx| {
+            // Drop all tables except schema_version
+            let tables = vec![
+                "collections", "evidence", "observations", "relationships", 
+                "entities", "sources", "investigations", "schema_version"
+            ];
+            for table in tables {
+                tx.execute(&format!("DROP TABLE IF EXISTS {}", table), [])?;
+            }
+            
+            // Now execute the dump
             tx.execute_batch(&sql)?;
             Ok(())
         })

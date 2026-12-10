@@ -4,9 +4,10 @@ use crate::database::Database;
 use crate::error::{Error, Result};
 use crate::repositories::investigations::{PaginatedResult, Pagination, SortOrder};
 use indexmap::IndexMap;
-use mcore::evidence::integrity::{HashAlgorithm, IntegrityHash};
+    use mcore::evidence::integrity::{HashAlgorithm, IntegrityHash};
 use mcore::evidence::reference::{EvidenceBuilder, EvidenceReference, EvidenceType};
 use mcore::intelligence::attribute::{Attribute, AttributeValue};
+use mcore::provenance::source::{Source, SourceType};
 use mcore::types::identifiers::{EvidenceId, InvestigationId, SourceId};
 use mcore::types::timestamps::Timestamp;
 use mcore::types::version::SchemaVersion;
@@ -94,35 +95,10 @@ impl<'a> EvidenceRepository<'a> {
         Self { db }
     }
 
-    /// Create a new evidence reference.
-    pub fn create(&self, evidence: EvidenceReference) -> Result<EvidenceReference> {
-        self.db.with_connection(|conn| {
-            let attributes_json = attributes_to_json(&evidence.attributes)?;
-            let storage_path_str = evidence.storage_path.as_ref().map(|p| p.to_string_lossy().to_string());
-
-            conn.execute(
-                "INSERT INTO evidence (id, investigation_id, evidence_type, original_filename, media_type, size_bytes, integrity_hash, hash_algorithm, collected_at, source_id, description, storage_path, schema_version, custom_type, attributes)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                params![
-                    evidence.id.to_string(),
-                    evidence.id.to_string(), // investigation_id - should be separate
-                    evidence.evidence_type.to_string().to_lowercase(),
-                    evidence.original_filename,
-                    evidence.media_type,
-                    evidence.size_bytes as i64,
-                    evidence.integrity_hash.to_hex(),
-                    evidence.integrity_hash.algorithm().to_string().to_lowercase(),
-                    evidence.collected_at.to_rfc3339(),
-                    evidence.source_id.to_string(),
-                    evidence.description,
-                    storage_path_str,
-                    evidence.schema_version.to_string(),
-                    evidence.custom_type,
-                    attributes_json,
-                ],
-            )?;
-            Ok(evidence)
-        })
+    /// Create a new evidence reference in an investigation.
+    /// Use create_in_investigation instead.
+    pub fn create(&self, _evidence: EvidenceReference) -> Result<EvidenceReference> {
+        Err(Error::validation("create requires investigation_id, use create_in_investigation"))
     }
 
     /// Create an evidence reference in an investigation.
@@ -183,10 +159,9 @@ impl<'a> EvidenceRepository<'a> {
             let storage_path_str = evidence.storage_path.as_ref().map(|p| p.to_string_lossy().to_string());
 
             let rows = conn.execute(
-                "UPDATE evidence SET investigation_id = ?, evidence_type = ?, original_filename = ?, media_type = ?, size_bytes = ?, integrity_hash = ?, hash_algorithm = ?, collected_at = ?, source_id = ?, description = ?, storage_path = ?, schema_version = ?, custom_type = ?, attributes = ?
+                "UPDATE evidence SET evidence_type = ?, original_filename = ?, media_type = ?, size_bytes = ?, integrity_hash = ?, hash_algorithm = ?, collected_at = ?, source_id = ?, description = ?, storage_path = ?, schema_version = ?, custom_type = ?, attributes = ?
                  WHERE id = ?",
                 params![
-                    evidence.id.to_string(), // investigation_id
                     evidence.evidence_type.to_string().to_lowercase(),
                     evidence.original_filename,
                     evidence.media_type,
@@ -447,9 +422,10 @@ impl<'a> EvidenceRepository<'a> {
                 .query_row(
                     "SELECT SUM(size_bytes) FROM evidence WHERE investigation_id = ?",
                     params![investigation_id.to_string()],
-                    |row| row.get(0),
+                    |row| row.get::<_, Option<i64>>(0),
                 )
-                .optional()?;
+                .optional()?
+                .flatten();
 
             Ok(size.unwrap_or(0) as u64)
         })
@@ -614,15 +590,17 @@ fn json_to_attribute_value(value: &Value) -> Option<AttributeValue> {
     }
 }
 
-#[cfg(test)]
+    #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::config::StoreConfig;
+    use crate::config::{StoreConfig, EvidenceConfig};
     use crate::database::Database;
-    use crate::repositories::RepositoryAccess;
+    use crate::evidence::EvidenceManager;
+    use crate::repositories::{investigations::Investigation, RepositoryAccess};
     use mcore::evidence::integrity::{HashAlgorithm, IntegrityHash};
     use mcore::evidence::reference::{EvidenceBuilder, EvidenceType};
     use mcore::intelligence::attribute::AttributeValue;
+    use mcore::provenance::source::{Source, SourceType};
     use mcore::types::identifiers::{EvidenceId, InvestigationId, SourceId};
     use tempfile::TempDir;
 
@@ -636,13 +614,34 @@ mod tests {
         Database::open(config).unwrap()
     }
 
-    #[test]
-    fn test_create_evidence() {
+    fn setup_db_with_investigation() -> (Database, InvestigationId, SourceId) {
         let db = setup_db();
-        let repo = db.evidence();
-
         let inv_id = InvestigationId::new();
         let source_id = SourceId::new();
+
+        let inv = Investigation::builder()
+            .id(inv_id)
+            .name("Test Investigation")
+            .build()
+            .unwrap();
+        db.investigations().create(inv).unwrap();
+
+        let source = Source::builder()
+            .id(source_id)
+            .source_type(SourceType::Web)
+            .name("Test Source")
+            .build()
+            .unwrap();
+        db.sources().create(source).unwrap();
+
+        (db, inv_id, source_id)
+    }
+
+    #[test]
+    fn test_create_evidence() {
+        let (db, inv_id, source_id) = setup_db_with_investigation();
+        let repo = db.evidence();
+
         let hash = IntegrityHash::new(HashAlgorithm::Sha256, "a".repeat(64)).unwrap();
 
         let evidence = EvidenceBuilder::default()
@@ -663,11 +662,9 @@ mod tests {
 
     #[test]
     fn test_get_evidence() {
-        let db = setup_db();
+        let (db, inv_id, source_id) = setup_db_with_investigation();
         let repo = db.evidence();
 
-        let inv_id = InvestigationId::new();
-        let source_id = SourceId::new();
         let hash = IntegrityHash::new(HashAlgorithm::Sha256, "a".repeat(64)).unwrap();
 
         let evidence = EvidenceBuilder::default()
@@ -688,11 +685,9 @@ mod tests {
 
     #[test]
     fn test_delete_evidence() {
-        let db = setup_db();
+        let (db, inv_id, source_id) = setup_db_with_investigation();
         let repo = db.evidence();
 
-        let inv_id = InvestigationId::new();
-        let source_id = SourceId::new();
         let hash = IntegrityHash::new(HashAlgorithm::Sha256, "a".repeat(64)).unwrap();
 
         let evidence = EvidenceBuilder::default()
@@ -714,11 +709,8 @@ mod tests {
 
     #[test]
     fn test_list_by_investigation() {
-        let db = setup_db();
+        let (db, inv_id, source_id) = setup_db_with_investigation();
         let repo = db.evidence();
-
-        let inv_id = InvestigationId::new();
-        let source_id = SourceId::new();
 
         for i in 0..3 {
             let hash = IntegrityHash::new(HashAlgorithm::Sha256, format!("{:064x}", i)).unwrap();
@@ -739,11 +731,9 @@ mod tests {
 
     #[test]
     fn test_find_by_hash() {
-        let db = setup_db();
+        let (db, inv_id, source_id) = setup_db_with_investigation();
         let repo = db.evidence();
 
-        let inv_id = InvestigationId::new();
-        let source_id = SourceId::new();
         let hash = IntegrityHash::new(HashAlgorithm::Sha256, "deadbeef".repeat(8)).unwrap();
 
         let evidence = EvidenceBuilder::default()
@@ -768,11 +758,8 @@ mod tests {
 
     #[test]
     fn test_total_size() {
-        let db = setup_db();
+        let (db, inv_id, source_id) = setup_db_with_investigation();
         let repo = db.evidence();
-
-        let inv_id = InvestigationId::new();
-        let source_id = SourceId::new();
 
         let hash1 = IntegrityHash::new(HashAlgorithm::Sha256, "1".repeat(64)).unwrap();
         let evidence1 = EvidenceBuilder::default()
@@ -802,11 +789,8 @@ mod tests {
 
     #[test]
     fn test_count_by_type() {
-        let db = setup_db();
+        let (db, inv_id, source_id) = setup_db_with_investigation();
         let repo = db.evidence();
-
-        let inv_id = InvestigationId::new();
-        let source_id = SourceId::new();
 
         let hash1 = IntegrityHash::new(HashAlgorithm::Sha256, "1".repeat(64)).unwrap();
         let evidence1 = EvidenceBuilder::default()
@@ -837,11 +821,8 @@ mod tests {
 
     #[test]
     fn test_filter_by_size() {
-        let db = setup_db();
+        let (db, inv_id, source_id) = setup_db_with_investigation();
         let repo = db.evidence();
-
-        let inv_id = InvestigationId::new();
-        let source_id = SourceId::new();
 
         let hash1 = IntegrityHash::new(HashAlgorithm::Sha256, "1".repeat(64)).unwrap();
         let evidence1 = EvidenceBuilder::default()
@@ -875,11 +856,9 @@ mod tests {
 
     #[test]
     fn test_evidence_attributes() {
-        let db = setup_db();
+        let (db, inv_id, source_id) = setup_db_with_investigation();
         let repo = db.evidence();
 
-        let inv_id = InvestigationId::new();
-        let source_id = SourceId::new();
         let hash = IntegrityHash::new(HashAlgorithm::Sha256, "a".repeat(64)).unwrap();
 
         let evidence = EvidenceBuilder::default()
