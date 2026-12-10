@@ -2,15 +2,15 @@
 
 use crate::database::Database;
 use crate::error::{Error, Result};
-use crate::repositories::investigations::{Pagination, PaginatedResult, SortOrder};
+use crate::repositories::investigations::{PaginatedResult, Pagination, SortOrder};
+use indexmap::IndexMap;
 use mcore::intelligence::attribute::{Attribute, AttributeValue};
 use mcore::intelligence::observation::{Observation, ObservationType};
 use mcore::provenance::confidence::Confidence;
 use mcore::types::identifiers::{EntityId, InvestigationId, ObservationId, SourceId};
 use mcore::types::timestamps::Timestamp;
 use mcore::types::version::SchemaVersion;
-use indexmap::IndexMap;
-use rusqlite::{params, OptionalExtension};
+use rusqlite::{OptionalExtension, params};
 use serde_json::Value;
 use std::str::FromStr;
 
@@ -103,7 +103,11 @@ impl<'a> ObservationRepository<'a> {
     }
 
     /// Create an observation in an investigation.
-    pub fn create_in_investigation(&self, investigation_id: &InvestigationId, observation: Observation) -> Result<Observation> {
+    pub fn create_in_investigation(
+        &self,
+        investigation_id: &InvestigationId,
+        observation: Observation,
+    ) -> Result<Observation> {
         self.db.with_connection(|conn| {
             let attributes_json = attributes_to_json(&observation.attributes)?;
             let confidence_json = observation.confidence.as_ref().map(|c| serde_json::to_string(c)).transpose()?;
@@ -182,7 +186,8 @@ impl<'a> ObservationRepository<'a> {
     /// Delete an observation.
     pub fn delete(&self, id: &ObservationId) -> Result<()> {
         self.db.with_connection(|conn| {
-            let rows = conn.execute("DELETE FROM observations WHERE id = ?", params![id.to_string()])?;
+            let rows =
+                conn.execute("DELETE FROM observations WHERE id = ?", params![id.to_string()])?;
             if rows == 0 {
                 return Err(Error::not_found(format!("observation not found: {}", id)));
             }
@@ -191,7 +196,13 @@ impl<'a> ObservationRepository<'a> {
     }
 
     /// List observations with pagination and filtering.
-    pub fn list(&self, filter: ObservationFilter, pagination: Pagination, sort_by: Option<&str>, sort_order: SortOrder) -> Result<PaginatedResult<Observation>> {
+    pub fn list(
+        &self,
+        filter: ObservationFilter,
+        pagination: Pagination,
+        sort_by: Option<&str>,
+        sort_order: SortOrder,
+    ) -> Result<PaginatedResult<Observation>> {
         self.db.with_connection(|conn| {
             let mut where_clauses = Vec::new();
             let mut params: Vec<Box<dyn rusqlite::ToSql>> = Vec::new();
@@ -279,7 +290,11 @@ impl<'a> ObservationRepository<'a> {
     }
 
     /// Get observations by investigation.
-    pub fn by_investigation(&self, investigation_id: &InvestigationId, pagination: Pagination) -> Result<PaginatedResult<Observation>> {
+    pub fn by_investigation(
+        &self,
+        investigation_id: &InvestigationId,
+        pagination: Pagination,
+    ) -> Result<PaginatedResult<Observation>> {
         self.list(
             ObservationFilter::default().investigation_id(*investigation_id),
             pagination,
@@ -289,7 +304,11 @@ impl<'a> ObservationRepository<'a> {
     }
 
     /// Get observations by subject entity.
-    pub fn by_subject_entity(&self, subject_entity_id: &EntityId, pagination: Pagination) -> Result<PaginatedResult<Observation>> {
+    pub fn by_subject_entity(
+        &self,
+        subject_entity_id: &EntityId,
+        pagination: Pagination,
+    ) -> Result<PaginatedResult<Observation>> {
         self.list(
             ObservationFilter::default().subject_entity_id(*subject_entity_id),
             pagination,
@@ -299,7 +318,11 @@ impl<'a> ObservationRepository<'a> {
     }
 
     /// Get observations by source.
-    pub fn by_source(&self, source_id: &SourceId, pagination: Pagination) -> Result<PaginatedResult<Observation>> {
+    pub fn by_source(
+        &self,
+        source_id: &SourceId,
+        pagination: Pagination,
+    ) -> Result<PaginatedResult<Observation>> {
         self.list(
             ObservationFilter::default().source_id(*source_id),
             pagination,
@@ -309,7 +332,12 @@ impl<'a> ObservationRepository<'a> {
     }
 
     /// Get observations by type.
-    pub fn by_type(&self, investigation_id: &InvestigationId, observation_type: ObservationType, pagination: Pagination) -> Result<PaginatedResult<Observation>> {
+    pub fn by_type(
+        &self,
+        investigation_id: &InvestigationId,
+        observation_type: ObservationType,
+        pagination: Pagination,
+    ) -> Result<PaginatedResult<Observation>> {
         self.list(
             ObservationFilter::default()
                 .investigation_id(*investigation_id)
@@ -354,7 +382,10 @@ impl<'a> ObservationRepository<'a> {
 
             let count_sql = format!("SELECT COUNT(*) FROM observations {}", where_clause);
             let mut stmt = conn.prepare(&count_sql)?;
-            let total: usize = stmt.query_row(params.iter().map(|p| p.as_ref()).collect::<Vec<_>>().as_slice(), |row| row.get::<_, i64>(0).map(|v| v as usize))?;
+            let total: usize = stmt.query_row(
+                params.iter().map(|p| p.as_ref()).collect::<Vec<_>>().as_slice(),
+                |row| row.get::<_, i64>(0).map(|v| v as usize),
+            )?;
             Ok(total)
         })
     }
@@ -372,8 +403,14 @@ impl<'a> ObservationRepository<'a> {
     }
 
     /// Set confidence on an observation.
-    pub fn set_confidence(&self, observation_id: &ObservationId, confidence: Confidence) -> Result<Observation> {
-        let mut obs = self.get(observation_id)?.ok_or_else(|| Error::not_found(format!("observation not found: {}", observation_id)))?;
+    pub fn set_confidence(
+        &self,
+        observation_id: &ObservationId,
+        confidence: Confidence,
+    ) -> Result<Observation> {
+        let mut obs = self.get(observation_id)?.ok_or_else(|| {
+            Error::not_found(format!("observation not found: {}", observation_id))
+        })?;
         obs.confidence = Some(confidence);
         self.update(obs)
     }
@@ -393,9 +430,13 @@ fn attribute_value_to_json(value: &AttributeValue) -> Value {
     match value {
         AttributeValue::String(s) => Value::String(s.clone()),
         AttributeValue::Integer(i) => Value::Number((*i).into()),
-        AttributeValue::Float(f) => Value::Number(serde_json::Number::from_f64(*f).unwrap_or(serde_json::Number::from(0))),
+        AttributeValue::Float(f) => {
+            Value::Number(serde_json::Number::from_f64(*f).unwrap_or(serde_json::Number::from(0)))
+        }
         AttributeValue::Boolean(b) => Value::Bool(*b),
-        AttributeValue::Array(arr) => Value::Array(arr.iter().map(attribute_value_to_json).collect()),
+        AttributeValue::Array(arr) => {
+            Value::Array(arr.iter().map(attribute_value_to_json).collect())
+        }
         AttributeValue::Object(obj) => {
             let mut map = serde_json::Map::new();
             for (k, v) in obj {
@@ -424,13 +465,20 @@ fn row_to_observation(row: &rusqlite::Row) -> Result<Observation> {
     let attributes_json: String = row.get(11)?;
 
     let id = ObservationId::from_str(&id_str).map_err(|e| Error::validation(e.to_string()))?;
-    let investigation_id = InvestigationId::from_str(&investigation_id_str).map_err(|e| Error::validation(e.to_string()))?;
-    let observation_type = ObservationType::from_str(&observation_type_str).map_err(|e| Error::validation(e.to_string()))?;
-    let subject_entity_id = EntityId::from_str(&subject_entity_id_str).map_err(|e| Error::validation(e.to_string()))?;
-    let observed_value: Value = serde_json::from_str(&observed_value_json).map_err(|e| Error::validation(e.to_string()))?;
-    let source_id = SourceId::from_str(&source_id_str).map_err(|e| Error::validation(e.to_string()))?;
-    let collected_at = Timestamp::from_rfc3339(&collected_at_str).map_err(|e| Error::validation(e.to_string()))?;
-    let schema_version = SchemaVersion::parse(&schema_version_str).map_err(|e| Error::validation(e.to_string()))?;
+    let investigation_id = InvestigationId::from_str(&investigation_id_str)
+        .map_err(|e| Error::validation(e.to_string()))?;
+    let observation_type = ObservationType::from_str(&observation_type_str)
+        .map_err(|e| Error::validation(e.to_string()))?;
+    let subject_entity_id =
+        EntityId::from_str(&subject_entity_id_str).map_err(|e| Error::validation(e.to_string()))?;
+    let observed_value: Value =
+        serde_json::from_str(&observed_value_json).map_err(|e| Error::validation(e.to_string()))?;
+    let source_id =
+        SourceId::from_str(&source_id_str).map_err(|e| Error::validation(e.to_string()))?;
+    let collected_at =
+        Timestamp::from_rfc3339(&collected_at_str).map_err(|e| Error::validation(e.to_string()))?;
+    let schema_version =
+        SchemaVersion::parse(&schema_version_str).map_err(|e| Error::validation(e.to_string()))?;
 
     let confidence = if let Some(json) = confidence_json {
         Some(serde_json::from_str(&json).map_err(|e| Error::validation(e.to_string()))?)
@@ -438,8 +486,8 @@ fn row_to_observation(row: &rusqlite::Row) -> Result<Observation> {
         None
     };
 
-    let attributes_map: serde_json::Value = serde_json::from_str(&attributes_json)
-        .map_err(|e| Error::validation(e.to_string()))?;
+    let attributes_map: serde_json::Value =
+        serde_json::from_str(&attributes_json).map_err(|e| Error::validation(e.to_string()))?;
 
     let mut attributes = IndexMap::new();
     if let Value::Object(obj) = attributes_map {
@@ -480,7 +528,8 @@ fn json_to_attribute_value(value: &Value) -> Option<AttributeValue> {
         }
         Value::Bool(b) => Some(AttributeValue::Boolean(*b)),
         Value::Array(arr) => {
-            let values: Vec<AttributeValue> = arr.iter().filter_map(json_to_attribute_value).collect();
+            let values: Vec<AttributeValue> =
+                arr.iter().filter_map(json_to_attribute_value).collect();
             Some(AttributeValue::Array(values))
         }
         Value::Object(obj) => {
@@ -499,9 +548,9 @@ fn json_to_attribute_value(value: &Value) -> Option<AttributeValue> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::repositories::RepositoryAccess;
     use crate::config::StoreConfig;
     use crate::database::Database;
+    use crate::repositories::RepositoryAccess;
     use mcore::intelligence::attribute::AttributeValue;
     use mcore::intelligence::observation::{Observation, ObservationType};
     use mcore::provenance::confidence::{Confidence, ConfidenceLevel};
@@ -513,9 +562,7 @@ mod tests {
         let db_path = temp_dir.path().join("test.db");
         let evidence_path = temp_dir.path().join("evidence");
 
-        let config = StoreConfig::new()
-            .database_path(&db_path)
-            .evidence_path(&evidence_path);
+        let config = StoreConfig::new().database_path(&db_path).evidence_path(&evidence_path);
 
         Database::open(config).unwrap()
     }
@@ -674,10 +721,12 @@ mod tests {
             .unwrap();
         repo.create_in_investigation(&inv_id, observation).unwrap();
 
-        let dns_result = repo.by_type(&inv_id, ObservationType::DnsResolution, Pagination::new(0, 10)).unwrap();
+        let dns_result =
+            repo.by_type(&inv_id, ObservationType::DnsResolution, Pagination::new(0, 10)).unwrap();
         assert_eq!(dns_result.items.len(), 1);
 
-        let whois_result = repo.by_type(&inv_id, ObservationType::WhoisRecord, Pagination::new(0, 10)).unwrap();
+        let whois_result =
+            repo.by_type(&inv_id, ObservationType::WhoisRecord, Pagination::new(0, 10)).unwrap();
         assert_eq!(whois_result.items.len(), 1);
     }
 
@@ -702,11 +751,8 @@ mod tests {
 
         repo.create_in_investigation(&inv_id, observation).unwrap();
 
-        let confidence = Confidence::builder()
-            .level(ConfidenceLevel::High)
-            .score(0.9)
-            .build()
-            .unwrap();
+        let confidence =
+            Confidence::builder().level(ConfidenceLevel::High).score(0.9).build().unwrap();
 
         let updated = repo.set_confidence(&id, confidence).unwrap();
         assert!(updated.has_confidence());
@@ -781,7 +827,9 @@ mod tests {
             .collected_after(now - std::time::Duration::from_secs(43200)) // 12 hours ago
             .collected_before(now + std::time::Duration::from_secs(43200)); // 12 hours from now
 
-        let result = repo.list(filter, Pagination::default(), Some("collected_at"), SortOrder::Desc).unwrap();
+        let result = repo
+            .list(filter, Pagination::default(), Some("collected_at"), SortOrder::Desc)
+            .unwrap();
         assert_eq!(result.items.len(), 1); // Only the recent one
     }
 }

@@ -3,7 +3,9 @@
 pub mod validation;
 
 use crate::error::{Error, Result};
-use mcore::types::identifiers::{EntityId, EvidenceId, InvestigationId, ObservationId, RelationshipId, SourceId};
+use mcore::types::identifiers::{
+    EntityId, EvidenceId, InvestigationId, ObservationId, RelationshipId, SourceId,
+};
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
 
@@ -39,13 +41,13 @@ pub fn validate_evidence_id(id: &str) -> Result<EvidenceId> {
 
 /// Sanitize a file path to prevent path traversal.
 pub fn sanitize_path(path: &Path, base: &Path) -> Result<PathBuf> {
-    let canonical_base = base.canonicalize().map_err(|e| {
-        Error::path_traversal(format!("cannot canonicalize base path: {}", e))
-    })?;
+    let canonical_base = base
+        .canonicalize()
+        .map_err(|e| Error::path_traversal(format!("cannot canonicalize base path: {}", e)))?;
 
-    let canonical_path = path.canonicalize().map_err(|e| {
-        Error::path_traversal(format!("cannot canonicalize path: {}", e))
-    })?;
+    let canonical_path = path
+        .canonicalize()
+        .map_err(|e| Error::path_traversal(format!("cannot canonicalize path: {}", e)))?;
 
     if !canonical_path.starts_with(&canonical_base) {
         return Err(Error::path_traversal("path traversal attempt detected".to_string()));
@@ -96,10 +98,15 @@ pub fn format_bytes(bytes: u64) -> String {
 /// Parse human-readable bytes string.
 pub fn parse_bytes(s: &str) -> Result<u64> {
     let s = s.trim().to_uppercase();
-    let (num_str, unit) = if s.ends_with("KB") || s.ends_with("MB") || s.ends_with("GB") || s.ends_with("TB") || s.ends_with("PB") {
-        (&s[..s.len()-2], &s[s.len()-2..])
+    let (num_str, unit) = if s.ends_with("KB")
+        || s.ends_with("MB")
+        || s.ends_with("GB")
+        || s.ends_with("TB")
+        || s.ends_with("PB")
+    {
+        (&s[..s.len() - 2], &s[s.len() - 2..])
     } else if s.ends_with('B') {
-        (&s[..s.len()-1], "B")
+        (&s[..s.len() - 1], "B")
     } else {
         return Err(Error::validation("invalid byte format".to_string()));
     };
@@ -123,7 +130,8 @@ pub fn unique_filename(original: &str) -> String {
     let timestamp = chrono::Utc::now().format("%Y%m%d_%H%M%S%.3f");
     let path = Path::new(original);
     let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("file");
-    let ext = path.extension().and_then(|s| s.to_str()).map(|s| format!(".{}", s)).unwrap_or_default();
+    let ext =
+        path.extension().and_then(|s| s.to_str()).map(|s| format!(".{}", s)).unwrap_or_default();
     format!("{}_{}{}", stem, timestamp, ext)
 }
 
@@ -155,8 +163,8 @@ pub fn count_files(path: &Path) -> Result<usize> {
 mod tests {
     use super::*;
     use mcore::types::identifiers::InvestigationId;
-    use tempfile::TempDir;
     use std::io::Write;
+    use tempfile::TempDir;
 
     #[test]
     fn test_validate_investigation_id() {

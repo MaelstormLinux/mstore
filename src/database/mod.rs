@@ -123,9 +123,7 @@ mod tests {
         let db_path = temp_dir.path().join("test.db");
         let evidence_path = temp_dir.path().join("evidence");
 
-        let config = StoreConfig::new()
-            .database_path(&db_path)
-            .evidence_path(&evidence_path);
+        let config = StoreConfig::new().database_path(&db_path).evidence_path(&evidence_path);
 
         let db = Database::open(config).unwrap();
         assert!(db.connection().database_path().exists());
@@ -137,9 +135,7 @@ mod tests {
         let db_path = temp_dir.path().join("test.db");
         let evidence_path = temp_dir.path().join("evidence");
 
-        let config = StoreConfig::new()
-            .database_path(&db_path)
-            .evidence_path(&evidence_path);
+        let config = StoreConfig::new().database_path(&db_path).evidence_path(&evidence_path);
 
         let db = Database::open(config).unwrap();
 

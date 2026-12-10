@@ -2,8 +2,8 @@
 
 use crate::database::Database;
 use crate::error::{Error, Result};
-use crate::repositories::investigations::{Pagination, PaginatedResult, SortOrder};
 use crate::repositories::RepositoryAccess;
+use crate::repositories::investigations::{PaginatedResult, Pagination, SortOrder};
 use mcore::types::identifiers::{EntityId, InvestigationId, SourceId};
 use mcore::types::timestamps::{Timestamp, TimestampRange};
 use serde_json::Value;
@@ -61,11 +61,7 @@ pub struct SearchQuery {
 impl SearchQuery {
     /// Create a new search query.
     pub fn new() -> Self {
-        Self {
-            limit: 50,
-            offset: 0,
-            ..Default::default()
-        }
+        Self { limit: 50, offset: 0, ..Default::default() }
     }
 
     /// Set the search query string.
@@ -169,7 +165,9 @@ impl<'a> SearchEngine<'a> {
         let mut all_results = Vec::new();
 
         // Search investigations
-        if query.result_types.is_empty() || query.result_types.contains(&SearchResultType::Investigation) {
+        if query.result_types.is_empty()
+            || query.result_types.contains(&SearchResultType::Investigation)
+        {
             all_results.extend(self.search_investigations(&query)?);
         }
 
@@ -179,12 +177,16 @@ impl<'a> SearchEngine<'a> {
         }
 
         // Search relationships
-        if query.result_types.is_empty() || query.result_types.contains(&SearchResultType::Relationship) {
+        if query.result_types.is_empty()
+            || query.result_types.contains(&SearchResultType::Relationship)
+        {
             all_results.extend(self.search_relationships(&query)?);
         }
 
         // Search observations
-        if query.result_types.is_empty() || query.result_types.contains(&SearchResultType::Observation) {
+        if query.result_types.is_empty()
+            || query.result_types.contains(&SearchResultType::Observation)
+        {
             all_results.extend(self.search_observations(&query)?);
         }
 
@@ -194,12 +196,14 @@ impl<'a> SearchEngine<'a> {
         }
 
         // Search evidence
-        if query.result_types.is_empty() || query.result_types.contains(&SearchResultType::Evidence) {
+        if query.result_types.is_empty() || query.result_types.contains(&SearchResultType::Evidence)
+        {
             all_results.extend(self.search_evidence(&query)?);
         }
 
         // Sort by score descending
-        all_results.sort_by(|a, b| b.score.partial_cmp(&a.score).unwrap_or(std::cmp::Ordering::Equal));
+        all_results
+            .sort_by(|a, b| b.score.partial_cmp(&a.score).unwrap_or(std::cmp::Ordering::Equal));
 
         // Apply pagination
         let total = all_results.len();
@@ -219,7 +223,12 @@ impl<'a> SearchEngine<'a> {
             ..Default::default()
         };
 
-        let results = self.db.investigations().list(filter, Pagination::new(0, 1000), None, SortOrder::Desc)?;
+        let results = self.db.investigations().list(
+            filter,
+            Pagination::new(0, 1000),
+            None,
+            SortOrder::Desc,
+        )?;
         let mut search_results = Vec::new();
 
         for inv in results.items {
@@ -251,7 +260,8 @@ impl<'a> SearchEngine<'a> {
             ..Default::default()
         };
 
-        let results = self.db.entities().list(filter, Pagination::new(0, 1000), None, SortOrder::Desc)?;
+        let results =
+            self.db.entities().list(filter, Pagination::new(0, 1000), None, SortOrder::Desc)?;
         let mut search_results = Vec::new();
 
         for entity in results.items {
@@ -284,7 +294,12 @@ impl<'a> SearchEngine<'a> {
             ..Default::default()
         };
 
-        let results = self.db.relationships().list(filter, Pagination::new(0, 1000), None, SortOrder::Desc)?;
+        let results = self.db.relationships().list(
+            filter,
+            Pagination::new(0, 1000),
+            None,
+            SortOrder::Desc,
+        )?;
         let mut search_results = Vec::new();
 
         for rel in results.items {
@@ -319,7 +334,12 @@ impl<'a> SearchEngine<'a> {
             ..Default::default()
         };
 
-        let results = self.db.observations().list(filter, Pagination::new(0, 1000), Some("collected_at"), SortOrder::Desc)?;
+        let results = self.db.observations().list(
+            filter,
+            Pagination::new(0, 1000),
+            Some("collected_at"),
+            SortOrder::Desc,
+        )?;
         let mut search_results = Vec::new();
 
         for obs in results.items {
@@ -353,7 +373,8 @@ impl<'a> SearchEngine<'a> {
             ..Default::default()
         };
 
-        let results = self.db.sources().list(filter, Pagination::new(0, 1000), None, SortOrder::Desc)?;
+        let results =
+            self.db.sources().list(filter, Pagination::new(0, 1000), None, SortOrder::Desc)?;
         let mut search_results = Vec::new();
 
         for source in results.items {
@@ -387,7 +408,12 @@ impl<'a> SearchEngine<'a> {
             ..Default::default()
         };
 
-        let results = self.db.evidence().list(filter, Pagination::new(0, 1000), Some("collected_at"), SortOrder::Desc)?;
+        let results = self.db.evidence().list(
+            filter,
+            Pagination::new(0, 1000),
+            Some("collected_at"),
+            SortOrder::Desc,
+        )?;
         let mut search_results = Vec::new();
 
         for evd in results.items {
@@ -412,7 +438,12 @@ impl<'a> SearchEngine<'a> {
     }
 
     /// Quick search across all types.
-    pub fn quick_search(&self, query: &str, investigation_id: Option<InvestigationId>, limit: usize) -> Result<Vec<SearchResult>> {
+    pub fn quick_search(
+        &self,
+        query: &str,
+        investigation_id: Option<InvestigationId>,
+        limit: usize,
+    ) -> Result<Vec<SearchResult>> {
         let search_query = SearchQuery::new()
             .query(query)
             .investigation(investigation_id.unwrap_or_else(InvestigationId::new))
@@ -436,19 +467,14 @@ mod tests {
         let db_path = temp_dir.path().join("test.db");
         let evidence_path = temp_dir.path().join("evidence");
 
-        let config = StoreConfig::new()
-            .database_path(&db_path)
-            .evidence_path(&evidence_path);
+        let config = StoreConfig::new().database_path(&db_path).evidence_path(&evidence_path);
 
         Database::open(config).unwrap()
     }
 
     #[test]
     fn test_search_query_builder() {
-        let query = SearchQuery::new()
-            .query("test")
-            .limit(10)
-            .offset(0);
+        let query = SearchQuery::new().query("test").limit(10).offset(0);
 
         assert_eq!(query.query, Some("test".to_string()));
         assert_eq!(query.limit, 10);

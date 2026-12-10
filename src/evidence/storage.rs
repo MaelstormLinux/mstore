@@ -5,8 +5,8 @@ use crate::error::{Error, Result};
 use crate::evidence::hashing::compute_hash;
 use mcore::evidence::integrity::{HashAlgorithm, IntegrityHash};
 use std::fs;
-use std::path::{Path, PathBuf};
 use std::io::{Read, Write};
+use std::path::{Path, PathBuf};
 
 /// Evidence storage backend.
 #[derive(Debug, Clone)]
@@ -29,9 +29,9 @@ impl EvidenceStorage {
 
     /// Validate that a path is safe (no path traversal).
     fn validate_path(path: &Path) -> Result<()> {
-        let canonical = path.canonicalize().map_err(|e| {
-            Error::path_traversal(format!("cannot canonicalize path: {}", e))
-        })?;
+        let canonical = path
+            .canonicalize()
+            .map_err(|e| Error::path_traversal(format!("cannot canonicalize path: {}", e)))?;
 
         // Ensure path doesn't contain suspicious components
         for component in canonical.components() {
@@ -223,11 +223,7 @@ impl EvidenceStorage {
             }
         }
 
-        Ok(StorageStats {
-            total_files,
-            total_size,
-            root_path: self.root_path.clone(),
-        })
+        Ok(StorageStats { total_files, total_size, root_path: self.root_path.clone() })
     }
 
     /// Clean up orphaned temporary files.
@@ -266,8 +262,8 @@ mod tests {
     use super::*;
     use crate::config::EvidenceConfig;
     use mcore::evidence::integrity::{HashAlgorithm, IntegrityHash};
-    use tempfile::TempDir;
     use std::io::Write;
+    use tempfile::TempDir;
 
     fn setup_storage() -> (EvidenceStorage, TempDir) {
         let temp_dir = TempDir::new().unwrap();
@@ -359,10 +355,7 @@ mod tests {
     fn test_content_addressed_paths() {
         let temp_dir = TempDir::new().unwrap();
         let storage_path = temp_dir.path().join("evidence");
-        let config = EvidenceConfig {
-            content_addressed: true,
-            ..Default::default()
-        };
+        let config = EvidenceConfig { content_addressed: true, ..Default::default() };
 
         let storage = EvidenceStorage::new(storage_path, config).unwrap();
 
@@ -383,10 +376,7 @@ mod tests {
     fn test_flat_paths() {
         let temp_dir = TempDir::new().unwrap();
         let storage_path = temp_dir.path().join("evidence");
-        let config = EvidenceConfig {
-            content_addressed: false,
-            ..Default::default()
-        };
+        let config = EvidenceConfig { content_addressed: false, ..Default::default() };
 
         let storage = EvidenceStorage::new(storage_path, config).unwrap();
 

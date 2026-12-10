@@ -1,16 +1,16 @@
 //! Basic usage example for mstore.
 
-use mstore::{Store, StoreConfig};
 use mcore::{
     intelligence::{
         attribute::{Attribute, AttributeValue},
         entity::{Entity, EntityBuilder, EntityType},
-        relationship::{Relationship, RelationshipBuilder, RelationshipType},
         observation::{Observation, ObservationBuilder, ObservationType},
+        relationship::{Relationship, RelationshipBuilder, RelationshipType},
     },
-    provenance::source::{Source, SourceBuilder, SourceType, SourceReliability},
+    provenance::source::{Source, SourceBuilder, SourceReliability, SourceType},
     types::identifiers::{EntityId, InvestigationId, SourceId},
 };
+use mstore::{Store, StoreConfig};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Create store configuration
@@ -51,7 +51,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .name("example.org")
         .description("Example domain")
         .source(source_id)
-        .attribute(Attribute::new("registrar", AttributeValue::String("Example Registrar".to_string())))
+        .attribute(Attribute::new(
+            "registrar",
+            AttributeValue::String("Example Registrar".to_string()),
+        ))
         .attribute(Attribute::new("created_date", AttributeValue::String("2020-01-01".to_string())))
         .build()?;
 
@@ -110,19 +113,22 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     // List all observations
-    let observations = store.observations().by_investigation(&investigation_id, Default::default())?;
+    let observations =
+        store.observations().by_investigation(&investigation_id, Default::default())?;
     println!("Observations in investigation: {}", observations.total);
 
     // List all relationships
-    let relationships = store.relationships().by_investigation(&investigation_id, Default::default())?;
+    let relationships =
+        store.relationships().by_investigation(&investigation_id, Default::default())?;
     println!("Relationships in investigation: {}", relationships.total);
 
     // Search across the investigation
     let engine = store.search();
-    let results = engine.search(mstore::search::SearchQuery::new()
-        .query("example")
-        .investigation(investigation_id)
-        .limit(10)
+    let results = engine.search(
+        mstore::search::SearchQuery::new()
+            .query("example")
+            .investigation(investigation_id)
+            .limit(10),
     )?;
 
     println!("Search results for 'example': {}", results.total);

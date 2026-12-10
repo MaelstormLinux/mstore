@@ -86,11 +86,7 @@ pub struct StreamingHasher {
 impl StreamingHasher {
     /// Create a new streaming hasher.
     pub fn new(algorithm: HashAlgorithm) -> Self {
-        Self {
-            hasher: create_hasher(algorithm),
-            bytes_processed: 0,
-            algorithm,
-        }
+        Self { hasher: create_hasher(algorithm), bytes_processed: 0, algorithm }
     }
 
     /// Update with data.
@@ -112,7 +108,11 @@ impl StreamingHasher {
 }
 
 /// Hash a file in chunks, useful for progress reporting.
-pub fn hash_file_chunked<F>(path: &Path, algorithm: HashAlgorithm, mut progress: F) -> Result<IntegrityHash>
+pub fn hash_file_chunked<F>(
+    path: &Path,
+    algorithm: HashAlgorithm,
+    mut progress: F,
+) -> Result<IntegrityHash>
 where
     F: FnMut(u64, u64),
 {
@@ -141,8 +141,8 @@ where
 mod tests {
     use super::*;
     use mcore::evidence::integrity::{HashAlgorithm, IntegrityHash};
-    use tempfile::NamedTempFile;
     use std::io::Write;
+    use tempfile::NamedTempFile;
 
     #[test]
     fn test_compute_hash_file() {
@@ -195,10 +195,12 @@ mod tests {
         temp_file.flush().unwrap();
 
         let mut progress_calls = 0;
-        let hash = hash_file_chunked(temp_file.path(), HashAlgorithm::Sha256, |processed, total| {
-            progress_calls += 1;
-            assert!(processed <= total);
-        }).unwrap();
+        let hash =
+            hash_file_chunked(temp_file.path(), HashAlgorithm::Sha256, |processed, total| {
+                progress_calls += 1;
+                assert!(processed <= total);
+            })
+            .unwrap();
 
         assert_eq!(hash.algorithm(), HashAlgorithm::Sha256);
         assert!(progress_calls > 0);

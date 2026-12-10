@@ -2,15 +2,15 @@
 
 use crate::database::Database;
 use crate::error::{Error, Result};
-use crate::repositories::investigations::{Pagination, PaginatedResult, SortOrder};
+use crate::repositories::investigations::{PaginatedResult, Pagination, SortOrder};
+use indexmap::IndexMap;
 use mcore::evidence::integrity::{HashAlgorithm, IntegrityHash};
 use mcore::evidence::reference::{EvidenceBuilder, EvidenceReference, EvidenceType};
 use mcore::intelligence::attribute::{Attribute, AttributeValue};
 use mcore::types::identifiers::{EvidenceId, InvestigationId, SourceId};
 use mcore::types::timestamps::Timestamp;
 use mcore::types::version::SchemaVersion;
-use indexmap::IndexMap;
-use rusqlite::{params, OptionalExtension};
+use rusqlite::{OptionalExtension, params};
 use serde_json::Value;
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -126,7 +126,11 @@ impl<'a> EvidenceRepository<'a> {
     }
 
     /// Create an evidence reference in an investigation.
-    pub fn create_in_investigation(&self, investigation_id: &InvestigationId, evidence: EvidenceReference) -> Result<EvidenceReference> {
+    pub fn create_in_investigation(
+        &self,
+        investigation_id: &InvestigationId,
+        evidence: EvidenceReference,
+    ) -> Result<EvidenceReference> {
         self.db.with_connection(|conn| {
             let attributes_json = attributes_to_json(&evidence.attributes)?;
             let storage_path_str = evidence.storage_path.as_ref().map(|p| p.to_string_lossy().to_string());
@@ -211,7 +215,8 @@ impl<'a> EvidenceRepository<'a> {
     /// Delete an evidence reference.
     pub fn delete(&self, id: &EvidenceId) -> Result<()> {
         self.db.with_connection(|conn| {
-            let rows = conn.execute("DELETE FROM evidence WHERE id = ?", params![id.to_string()])?;
+            let rows =
+                conn.execute("DELETE FROM evidence WHERE id = ?", params![id.to_string()])?;
             if rows == 0 {
                 return Err(Error::not_found(format!("evidence not found: {}", id)));
             }
@@ -220,7 +225,13 @@ impl<'a> EvidenceRepository<'a> {
     }
 
     /// List evidence with pagination and filtering.
-    pub fn list(&self, filter: EvidenceFilter, pagination: Pagination, sort_by: Option<&str>, sort_order: SortOrder) -> Result<PaginatedResult<EvidenceReference>> {
+    pub fn list(
+        &self,
+        filter: EvidenceFilter,
+        pagination: Pagination,
+        sort_by: Option<&str>,
+        sort_order: SortOrder,
+    ) -> Result<PaginatedResult<EvidenceReference>> {
         self.db.with_connection(|conn| {
             let mut where_clauses = Vec::new();
             let mut params: Vec<Box<dyn rusqlite::ToSql>> = Vec::new();
@@ -320,7 +331,11 @@ impl<'a> EvidenceRepository<'a> {
     }
 
     /// Get evidence by investigation.
-    pub fn by_investigation(&self, investigation_id: &InvestigationId, pagination: Pagination) -> Result<PaginatedResult<EvidenceReference>> {
+    pub fn by_investigation(
+        &self,
+        investigation_id: &InvestigationId,
+        pagination: Pagination,
+    ) -> Result<PaginatedResult<EvidenceReference>> {
         self.list(
             EvidenceFilter::default().investigation_id(*investigation_id),
             pagination,
@@ -330,7 +345,11 @@ impl<'a> EvidenceRepository<'a> {
     }
 
     /// Get evidence by source.
-    pub fn by_source(&self, source_id: &SourceId, pagination: Pagination) -> Result<PaginatedResult<EvidenceReference>> {
+    pub fn by_source(
+        &self,
+        source_id: &SourceId,
+        pagination: Pagination,
+    ) -> Result<PaginatedResult<EvidenceReference>> {
         self.list(
             EvidenceFilter::default().source_id(*source_id),
             pagination,
@@ -340,7 +359,12 @@ impl<'a> EvidenceRepository<'a> {
     }
 
     /// Get evidence by type.
-    pub fn by_type(&self, investigation_id: &InvestigationId, evidence_type: EvidenceType, pagination: Pagination) -> Result<PaginatedResult<EvidenceReference>> {
+    pub fn by_type(
+        &self,
+        investigation_id: &InvestigationId,
+        evidence_type: EvidenceType,
+        pagination: Pagination,
+    ) -> Result<PaginatedResult<EvidenceReference>> {
         self.list(
             EvidenceFilter::default()
                 .investigation_id(*investigation_id)
@@ -352,7 +376,11 @@ impl<'a> EvidenceRepository<'a> {
     }
 
     /// Find evidence by integrity hash.
-    pub fn find_by_hash(&self, hash: &str, algorithm: HashAlgorithm) -> Result<Option<EvidenceReference>> {
+    pub fn find_by_hash(
+        &self,
+        hash: &str,
+        algorithm: HashAlgorithm,
+    ) -> Result<Option<EvidenceReference>> {
         self.db.with_connection(|conn| {
             let mut stmt = conn.prepare(
                 "SELECT id, investigation_id, evidence_type, original_filename, media_type, size_bytes, integrity_hash, hash_algorithm, collected_at, source_id, description, storage_path, schema_version, custom_type, attributes
@@ -392,7 +420,10 @@ impl<'a> EvidenceRepository<'a> {
 
             let count_sql = format!("SELECT COUNT(*) FROM evidence {}", where_clause);
             let mut stmt = conn.prepare(&count_sql)?;
-            let total: usize = stmt.query_row(params.iter().map(|p| p.as_ref()).collect::<Vec<_>>().as_slice(), |row| row.get::<_, i64>(0).map(|v| v as usize))?;
+            let total: usize = stmt.query_row(
+                params.iter().map(|p| p.as_ref()).collect::<Vec<_>>().as_slice(),
+                |row| row.get::<_, i64>(0).map(|v| v as usize),
+            )?;
             Ok(total)
         })
     }
@@ -412,18 +443,23 @@ impl<'a> EvidenceRepository<'a> {
     /// Get total evidence size for an investigation.
     pub fn total_size(&self, investigation_id: &InvestigationId) -> Result<u64> {
         self.db.with_connection(|conn| {
-            let size: Option<i64> = conn.query_row(
-                "SELECT SUM(size_bytes) FROM evidence WHERE investigation_id = ?",
-                params![investigation_id.to_string()],
-                |row| row.get(0),
-            ).optional()?;
+            let size: Option<i64> = conn
+                .query_row(
+                    "SELECT SUM(size_bytes) FROM evidence WHERE investigation_id = ?",
+                    params![investigation_id.to_string()],
+                    |row| row.get(0),
+                )
+                .optional()?;
 
             Ok(size.unwrap_or(0) as u64)
         })
     }
 
     /// Get evidence count by type for an investigation.
-    pub fn count_by_type(&self, investigation_id: &InvestigationId) -> Result<HashMap<EvidenceType, usize>> {
+    pub fn count_by_type(
+        &self,
+        investigation_id: &InvestigationId,
+    ) -> Result<HashMap<EvidenceType, usize>> {
         self.db.with_connection(|conn| {
             let mut stmt = conn.prepare(
                 "SELECT evidence_type, COUNT(*) FROM evidence WHERE investigation_id = ? GROUP BY evidence_type"
@@ -461,9 +497,13 @@ fn attribute_value_to_json(value: &AttributeValue) -> Value {
     match value {
         AttributeValue::String(s) => Value::String(s.clone()),
         AttributeValue::Integer(i) => Value::Number((*i).into()),
-        AttributeValue::Float(f) => Value::Number(serde_json::Number::from_f64(*f).unwrap_or(serde_json::Number::from(0))),
+        AttributeValue::Float(f) => {
+            Value::Number(serde_json::Number::from_f64(*f).unwrap_or(serde_json::Number::from(0)))
+        }
         AttributeValue::Boolean(b) => Value::Bool(*b),
-        AttributeValue::Array(arr) => Value::Array(arr.iter().map(attribute_value_to_json).collect()),
+        AttributeValue::Array(arr) => {
+            Value::Array(arr.iter().map(attribute_value_to_json).collect())
+        }
         AttributeValue::Object(obj) => {
             let mut map = serde_json::Map::new();
             for (k, v) in obj {
@@ -495,20 +535,26 @@ fn row_to_evidence(row: &rusqlite::Row) -> Result<EvidenceReference> {
     let attributes_json: String = row.get(14)?;
 
     let id = EvidenceId::from_str(&id_str).map_err(|e| Error::validation(e.to_string()))?;
-    let investigation_id = InvestigationId::from_str(&investigation_id_str).map_err(|e| Error::validation(e.to_string()))?;
-    let evidence_type = EvidenceType::from_str(&evidence_type_str).map_err(|e| Error::validation(e.to_string()))?;
-    let hash_algorithm = HashAlgorithm::from_str(&hash_algorithm_str).map_err(|e| Error::validation(e.to_string()))?;
-    let collected_at = Timestamp::from_rfc3339(&collected_at_str).map_err(|e| Error::validation(e.to_string()))?;
-    let source_id = SourceId::from_str(&source_id_str).map_err(|e| Error::validation(e.to_string()))?;
-    let schema_version = SchemaVersion::parse(&schema_version_str).map_err(|e| Error::validation(e.to_string()))?;
+    let investigation_id = InvestigationId::from_str(&investigation_id_str)
+        .map_err(|e| Error::validation(e.to_string()))?;
+    let evidence_type =
+        EvidenceType::from_str(&evidence_type_str).map_err(|e| Error::validation(e.to_string()))?;
+    let hash_algorithm = HashAlgorithm::from_str(&hash_algorithm_str)
+        .map_err(|e| Error::validation(e.to_string()))?;
+    let collected_at =
+        Timestamp::from_rfc3339(&collected_at_str).map_err(|e| Error::validation(e.to_string()))?;
+    let source_id =
+        SourceId::from_str(&source_id_str).map_err(|e| Error::validation(e.to_string()))?;
+    let schema_version =
+        SchemaVersion::parse(&schema_version_str).map_err(|e| Error::validation(e.to_string()))?;
 
     let integrity_hash = IntegrityHash::new(hash_algorithm, &integrity_hash_hex)
         .map_err(|e| Error::validation(e.to_string()))?;
 
     let storage_path = storage_path_str.map(PathBuf::from);
 
-    let attributes_map: serde_json::Value = serde_json::from_str(&attributes_json)
-        .map_err(|e| Error::validation(e.to_string()))?;
+    let attributes_map: serde_json::Value =
+        serde_json::from_str(&attributes_json).map_err(|e| Error::validation(e.to_string()))?;
 
     let mut attributes = IndexMap::new();
     if let Value::Object(obj) = attributes_map {
@@ -551,7 +597,8 @@ fn json_to_attribute_value(value: &Value) -> Option<AttributeValue> {
         }
         Value::Bool(b) => Some(AttributeValue::Boolean(*b)),
         Value::Array(arr) => {
-            let values: Vec<AttributeValue> = arr.iter().filter_map(json_to_attribute_value).collect();
+            let values: Vec<AttributeValue> =
+                arr.iter().filter_map(json_to_attribute_value).collect();
             Some(AttributeValue::Array(values))
         }
         Value::Object(obj) => {
@@ -570,9 +617,9 @@ fn json_to_attribute_value(value: &Value) -> Option<AttributeValue> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::repositories::RepositoryAccess;
     use crate::config::StoreConfig;
     use crate::database::Database;
+    use crate::repositories::RepositoryAccess;
     use mcore::evidence::integrity::{HashAlgorithm, IntegrityHash};
     use mcore::evidence::reference::{EvidenceBuilder, EvidenceType};
     use mcore::intelligence::attribute::AttributeValue;
@@ -584,9 +631,7 @@ mod tests {
         let db_path = temp_dir.path().join("test.db");
         let evidence_path = temp_dir.path().join("evidence");
 
-        let config = StoreConfig::new()
-            .database_path(&db_path)
-            .evidence_path(&evidence_path);
+        let config = StoreConfig::new().database_path(&db_path).evidence_path(&evidence_path);
 
         Database::open(config).unwrap()
     }
@@ -820,11 +865,10 @@ mod tests {
             .unwrap();
         repo.create_in_investigation(&inv_id, evidence2).unwrap();
 
-        let filter = EvidenceFilter::default()
-            .investigation_id(inv_id)
-            .min_size(1000);
+        let filter = EvidenceFilter::default().investigation_id(inv_id).min_size(1000);
 
-        let result = repo.list(filter, Pagination::default(), Some("size_bytes"), SortOrder::Asc).unwrap();
+        let result =
+            repo.list(filter, Pagination::default(), Some("size_bytes"), SortOrder::Asc).unwrap();
         assert_eq!(result.items.len(), 1);
         assert_eq!(result.items[0].size_bytes(), 5000);
     }

@@ -77,38 +77,41 @@ pub use config::{BackupConfig, EvidenceConfig, StoreConfig};
 pub use database::Database;
 pub use error::{Error, Result};
 pub use repositories::{
+    RepositoryAccess,
     entities::EntityFilter,
     evidence::EvidenceFilter,
-    investigations::{Investigation, InvestigationFilter, InvestigationStatus, Pagination, PaginatedResult, SortOrder},
+    investigations::{
+        Investigation, InvestigationFilter, InvestigationStatus, PaginatedResult, Pagination,
+        SortOrder,
+    },
     observations::ObservationFilter,
     relationships::RelationshipFilter,
     sources::SourceFilter,
-    RepositoryAccess,
 };
 pub use search::{SearchEngine, SearchQuery, SearchResult, SearchResultType};
 pub use utilities::validation::ValidationBuilder;
 
 // Re-export commonly used mcore types
+pub use mcore::evidence::{
+    integrity::{HashAlgorithm, IntegrityHash, verify_integrity},
+    reference::{EvidenceBuilder, EvidenceReference, EvidenceType},
+};
+pub use mcore::intelligence::{
+    attribute::{Attribute, AttributeBuilder, AttributeValue},
+    entity::{Entity, EntityBuilder, EntityType},
+    observation::{Observation, ObservationBuilder, ObservationType},
+    relationship::{Relationship, RelationshipBuilder, RelationshipType},
+};
+pub use mcore::provenance::{
+    collection::{Collection, CollectionBuilder, CollectionMethod},
+    confidence::{Confidence, ConfidenceBuilder, ConfidenceLevel},
+    source::{Source, SourceBuilder, SourceReliability, SourceType},
+};
 pub use mcore::types::identifiers::{
     CollectionId, EntityId, EvidenceId, InvestigationId, ObservationId, RelationshipId, SourceId,
 };
 pub use mcore::types::timestamps::{Timestamp, TimestampRange};
-pub use mcore::types::version::{SchemaVersion, SchemaCompatibility, Versioned};
-pub use mcore::intelligence::{
-    entity::{Entity, EntityBuilder, EntityType},
-    observation::{Observation, ObservationBuilder, ObservationType},
-    relationship::{Relationship, RelationshipBuilder, RelationshipType},
-    attribute::{Attribute, AttributeBuilder, AttributeValue},
-};
-pub use mcore::provenance::{
-    source::{Source, SourceBuilder, SourceType, SourceReliability},
-    collection::{Collection, CollectionBuilder, CollectionMethod},
-    confidence::{Confidence, ConfidenceBuilder, ConfidenceLevel},
-};
-pub use mcore::evidence::{
-    reference::{EvidenceBuilder, EvidenceReference, EvidenceType},
-    integrity::{HashAlgorithm, IntegrityHash, verify_integrity},
-};
+pub use mcore::types::version::{SchemaCompatibility, SchemaVersion, Versioned};
 
 /// Main store interface providing access to all repositories.
 pub struct Store {
@@ -121,16 +124,18 @@ impl Store {
     pub fn open(config: StoreConfig) -> Result<Self> {
         let database = Database::open(config.clone())?;
 
-        let evidence_manager = if config.evidence_path.exists() || std::fs::create_dir_all(&config.evidence_path).is_ok() {
-            Some(crate::evidence::EvidenceManager::new(config.evidence_path.clone(), config.evidence.clone())?)
+        let evidence_manager = if config.evidence_path.exists()
+            || std::fs::create_dir_all(&config.evidence_path).is_ok()
+        {
+            Some(crate::evidence::EvidenceManager::new(
+                config.evidence_path.clone(),
+                config.evidence.clone(),
+            )?)
         } else {
             None
         };
 
-        Ok(Self {
-            database,
-            evidence_manager,
-        })
+        Ok(Self { database, evidence_manager })
     }
 
     /// Get the underlying database.
@@ -219,10 +224,7 @@ impl Store {
 
 impl Clone for Store {
     fn clone(&self) -> Self {
-        Self {
-            database: self.database.clone(),
-            evidence_manager: self.evidence_manager.clone(),
-        }
+        Self { database: self.database.clone(), evidence_manager: self.evidence_manager.clone() }
     }
 }
 
@@ -237,9 +239,7 @@ mod tests {
         let db_path = temp_dir.path().join("test.db");
         let evidence_path = temp_dir.path().join("evidence");
 
-        let config = StoreConfig::new()
-            .database_path(&db_path)
-            .evidence_path(&evidence_path);
+        let config = StoreConfig::new().database_path(&db_path).evidence_path(&evidence_path);
 
         Store::open(config).unwrap()
     }

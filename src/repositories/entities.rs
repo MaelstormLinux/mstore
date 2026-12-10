@@ -2,14 +2,14 @@
 
 use crate::database::Database;
 use crate::error::{Error, Result};
-use crate::repositories::investigations::{Pagination, PaginatedResult, SortOrder};
+use crate::repositories::investigations::{PaginatedResult, Pagination, SortOrder};
+use indexmap::IndexMap;
 use mcore::intelligence::attribute::{Attribute, AttributeValue};
 use mcore::intelligence::entity::{Entity, EntityType};
 use mcore::types::identifiers::{EntityId, InvestigationId, SourceId};
 use mcore::types::timestamps::Timestamp;
 use mcore::types::version::SchemaVersion;
-use indexmap::IndexMap;
-use rusqlite::{params, OptionalExtension};
+use rusqlite::{OptionalExtension, params};
 use serde_json::Value;
 use std::collections::HashMap;
 use std::str::FromStr;
@@ -96,7 +96,11 @@ impl<'a> EntityRepository<'a> {
     }
 
     /// Create an entity with explicit investigation ID.
-    pub fn create_in_investigation(&self, investigation_id: &InvestigationId, entity: Entity) -> Result<Entity> {
+    pub fn create_in_investigation(
+        &self,
+        investigation_id: &InvestigationId,
+        entity: Entity,
+    ) -> Result<Entity> {
         self.db.with_connection(|conn| {
             let source_ids_json = serde_json::to_string(&entity.source_ids)?;
             let attributes_json = attributes_to_json(&entity.attributes)?;
@@ -140,10 +144,7 @@ impl<'a> EntityRepository<'a> {
 
     /// Update an entity.
     pub fn update(&self, entity: Entity) -> Result<Entity> {
-        let updated = Entity {
-            updated_at: Timestamp::now(),
-            ..entity
-        };
+        let updated = Entity { updated_at: Timestamp::now(), ..entity };
 
         self.db.with_connection(|conn| {
             let source_ids_json = serde_json::to_string(&updated.source_ids)?;
@@ -177,7 +178,8 @@ impl<'a> EntityRepository<'a> {
     /// Delete an entity.
     pub fn delete(&self, id: &EntityId) -> Result<()> {
         self.db.with_connection(|conn| {
-            let rows = conn.execute("DELETE FROM entities WHERE id = ?", params![id.to_string()])?;
+            let rows =
+                conn.execute("DELETE FROM entities WHERE id = ?", params![id.to_string()])?;
             if rows == 0 {
                 return Err(Error::not_found(format!("entity not found: {}", id)));
             }
@@ -186,7 +188,13 @@ impl<'a> EntityRepository<'a> {
     }
 
     /// List entities with pagination and filtering.
-    pub fn list(&self, filter: EntityFilter, pagination: Pagination, sort_by: Option<&str>, sort_order: SortOrder) -> Result<PaginatedResult<Entity>> {
+    pub fn list(
+        &self,
+        filter: EntityFilter,
+        pagination: Pagination,
+        sort_by: Option<&str>,
+        sort_order: SortOrder,
+    ) -> Result<PaginatedResult<Entity>> {
         self.db.with_connection(|conn| {
             let mut where_clauses = Vec::new();
             let mut params: Vec<Box<dyn rusqlite::ToSql>> = Vec::new();
@@ -266,7 +274,11 @@ impl<'a> EntityRepository<'a> {
     }
 
     /// Get entities by investigation ID.
-    pub fn by_investigation(&self, investigation_id: &InvestigationId, pagination: Pagination) -> Result<PaginatedResult<Entity>> {
+    pub fn by_investigation(
+        &self,
+        investigation_id: &InvestigationId,
+        pagination: Pagination,
+    ) -> Result<PaginatedResult<Entity>> {
         self.list(
             EntityFilter::default().investigation_id(*investigation_id),
             pagination,
@@ -276,11 +288,14 @@ impl<'a> EntityRepository<'a> {
     }
 
     /// Get entities by type.
-    pub fn by_type(&self, investigation_id: &InvestigationId, entity_type: EntityType, pagination: Pagination) -> Result<PaginatedResult<Entity>> {
+    pub fn by_type(
+        &self,
+        investigation_id: &InvestigationId,
+        entity_type: EntityType,
+        pagination: Pagination,
+    ) -> Result<PaginatedResult<Entity>> {
         self.list(
-            EntityFilter::default()
-                .investigation_id(*investigation_id)
-                .entity_type(entity_type),
+            EntityFilter::default().investigation_id(*investigation_id).entity_type(entity_type),
             pagination,
             None,
             SortOrder::Desc,
@@ -316,7 +331,10 @@ impl<'a> EntityRepository<'a> {
 
             let count_sql = format!("SELECT COUNT(*) FROM entities {}", where_clause);
             let mut stmt = conn.prepare(&count_sql)?;
-            let total: usize = stmt.query_row(params.iter().map(|p| p.as_ref()).collect::<Vec<_>>().as_slice(), |row| row.get::<_, i64>(0).map(|v| v as usize))?;
+            let total: usize = stmt.query_row(
+                params.iter().map(|p| p.as_ref()).collect::<Vec<_>>().as_slice(),
+                |row| row.get::<_, i64>(0).map(|v| v as usize),
+            )?;
             Ok(total)
         })
     }
@@ -334,7 +352,12 @@ impl<'a> EntityRepository<'a> {
     }
 
     /// Find entity by name and type within an investigation (for deduplication).
-    pub fn find_by_name_and_type(&self, investigation_id: &InvestigationId, name: &str, entity_type: EntityType) -> Result<Option<Entity>> {
+    pub fn find_by_name_and_type(
+        &self,
+        investigation_id: &InvestigationId,
+        name: &str,
+        entity_type: EntityType,
+    ) -> Result<Option<Entity>> {
         self.db.with_connection(|conn| {
             let mut stmt = conn.prepare(
                 "SELECT id, investigation_id, entity_type, name, description, source_ids, created_at, updated_at, schema_version, custom_type, attributes
@@ -352,7 +375,9 @@ impl<'a> EntityRepository<'a> {
 
     /// Add a source ID to an entity.
     pub fn add_source(&self, entity_id: &EntityId, source_id: SourceId) -> Result<Entity> {
-        let mut entity = self.get(entity_id)?.ok_or_else(|| Error::not_found(format!("entity not found: {}", entity_id)))?;
+        let mut entity = self
+            .get(entity_id)?
+            .ok_or_else(|| Error::not_found(format!("entity not found: {}", entity_id)))?;
 
         if !entity.source_ids.contains(&source_id) {
             entity.source_ids.push(source_id);
@@ -365,7 +390,9 @@ impl<'a> EntityRepository<'a> {
 
     /// Remove a source ID from an entity.
     pub fn remove_source(&self, entity_id: &EntityId, source_id: &SourceId) -> Result<Entity> {
-        let mut entity = self.get(entity_id)?.ok_or_else(|| Error::not_found(format!("entity not found: {}", entity_id)))?;
+        let mut entity = self
+            .get(entity_id)?
+            .ok_or_else(|| Error::not_found(format!("entity not found: {}", entity_id)))?;
 
         entity.source_ids.retain(|id| id != source_id);
         entity.updated_at = Timestamp::now();
@@ -387,9 +414,13 @@ fn attribute_value_to_json(value: &AttributeValue) -> Value {
     match value {
         AttributeValue::String(s) => Value::String(s.clone()),
         AttributeValue::Integer(i) => Value::Number((*i).into()),
-        AttributeValue::Float(f) => Value::Number(serde_json::Number::from_f64(*f).unwrap_or(serde_json::Number::from(0))),
+        AttributeValue::Float(f) => {
+            Value::Number(serde_json::Number::from_f64(*f).unwrap_or(serde_json::Number::from(0)))
+        }
         AttributeValue::Boolean(b) => Value::Bool(*b),
-        AttributeValue::Array(arr) => Value::Array(arr.iter().map(attribute_value_to_json).collect()),
+        AttributeValue::Array(arr) => {
+            Value::Array(arr.iter().map(attribute_value_to_json).collect())
+        }
         AttributeValue::Object(obj) => {
             let mut map = serde_json::Map::new();
             for (k, v) in obj {
@@ -417,23 +448,28 @@ fn row_to_entity(row: &rusqlite::Row) -> Result<Entity> {
     let attributes_json: String = row.get(10)?;
 
     let id = EntityId::from_str(&id_str).map_err(|e| Error::validation(e.to_string()))?;
-    let investigation_id = InvestigationId::from_str(&investigation_id_str).map_err(|e| Error::validation(e.to_string()))?;
-    let entity_type = EntityType::from_str(&entity_type_str).map_err(|e| Error::validation(e.to_string()))?;
-    let created_at = Timestamp::from_rfc3339(&created_at_str).map_err(|e| Error::validation(e.to_string()))?;
-    let updated_at = Timestamp::from_rfc3339(&updated_at_str).map_err(|e| Error::validation(e.to_string()))?;
-    let schema_version = SchemaVersion::parse(&schema_version_str).map_err(|e| Error::validation(e.to_string()))?;
+    let investigation_id = InvestigationId::from_str(&investigation_id_str)
+        .map_err(|e| Error::validation(e.to_string()))?;
+    let entity_type =
+        EntityType::from_str(&entity_type_str).map_err(|e| Error::validation(e.to_string()))?;
+    let created_at =
+        Timestamp::from_rfc3339(&created_at_str).map_err(|e| Error::validation(e.to_string()))?;
+    let updated_at =
+        Timestamp::from_rfc3339(&updated_at_str).map_err(|e| Error::validation(e.to_string()))?;
+    let schema_version =
+        SchemaVersion::parse(&schema_version_str).map_err(|e| Error::validation(e.to_string()))?;
 
     let source_ids: Vec<SourceId> = {
-        let strings: Vec<String> = serde_json::from_str(&source_ids_json)
-            .map_err(|e| Error::validation(e.to_string()))?;
+        let strings: Vec<String> =
+            serde_json::from_str(&source_ids_json).map_err(|e| Error::validation(e.to_string()))?;
         strings
             .into_iter()
             .map(|s| SourceId::from_str(&s).map_err(|e| Error::validation(e.to_string())))
             .collect::<Result<Vec<_>>>()?
     };
 
-    let attributes_map: serde_json::Value = serde_json::from_str(&attributes_json)
-        .map_err(|e| Error::validation(e.to_string()))?;
+    let attributes_map: serde_json::Value =
+        serde_json::from_str(&attributes_json).map_err(|e| Error::validation(e.to_string()))?;
 
     let mut attributes = IndexMap::new();
     if let Value::Object(obj) = attributes_map {
@@ -473,7 +509,8 @@ fn json_to_attribute_value(value: &Value) -> Option<AttributeValue> {
         }
         Value::Bool(b) => Some(AttributeValue::Boolean(*b)),
         Value::Array(arr) => {
-            let values: Vec<AttributeValue> = arr.iter().filter_map(json_to_attribute_value).collect();
+            let values: Vec<AttributeValue> =
+                arr.iter().filter_map(json_to_attribute_value).collect();
             Some(AttributeValue::Array(values))
         }
         Value::Object(obj) => {
@@ -492,9 +529,9 @@ fn json_to_attribute_value(value: &Value) -> Option<AttributeValue> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::repositories::RepositoryAccess;
     use crate::config::StoreConfig;
     use crate::database::Database;
+    use crate::repositories::RepositoryAccess;
     use mcore::intelligence::attribute::AttributeValue;
     use mcore::intelligence::entity::{Entity, EntityType};
     use mcore::types::identifiers::{EntityId, InvestigationId, SourceId};
@@ -505,9 +542,7 @@ mod tests {
         let db_path = temp_dir.path().join("test.db");
         let evidence_path = temp_dir.path().join("evidence");
 
-        let config = StoreConfig::new()
-            .database_path(&db_path)
-            .evidence_path(&evidence_path);
+        let config = StoreConfig::new().database_path(&db_path).evidence_path(&evidence_path);
 
         Database::open(config).unwrap()
     }
@@ -539,11 +574,8 @@ mod tests {
         let repo = db.entities();
 
         let inv_id = InvestigationId::new();
-        let entity = Entity::builder()
-            .entity_type(EntityType::Domain)
-            .name("example.org")
-            .build()
-            .unwrap();
+        let entity =
+            Entity::builder().entity_type(EntityType::Domain).name("example.org").build().unwrap();
         let id = entity.id;
 
         repo.create_in_investigation(&inv_id, entity.clone()).unwrap();
@@ -559,11 +591,8 @@ mod tests {
         let repo = db.entities();
 
         let inv_id = InvestigationId::new();
-        let entity = Entity::builder()
-            .entity_type(EntityType::Domain)
-            .name("original.org")
-            .build()
-            .unwrap();
+        let entity =
+            Entity::builder().entity_type(EntityType::Domain).name("original.org").build().unwrap();
         let id = entity.id;
 
         repo.create_in_investigation(&inv_id, entity.clone()).unwrap();
@@ -610,7 +639,7 @@ mod tests {
                 .name(format!("domain{}.org", i))
                 .build()
                 .unwrap();
-        repo.create_in_investigation(&inv_id, entity.clone()).unwrap();
+            repo.create_in_investigation(&inv_id, entity.clone()).unwrap();
         }
 
         let result = repo.by_investigation(&inv_id, Pagination::new(0, 10)).unwrap();
@@ -623,11 +652,8 @@ mod tests {
         let repo = db.entities();
 
         let inv_id = InvestigationId::new();
-        let entity = Entity::builder()
-            .entity_type(EntityType::Domain)
-            .name("unique.org")
-            .build()
-            .unwrap();
+        let entity =
+            Entity::builder().entity_type(EntityType::Domain).name("unique.org").build().unwrap();
 
         repo.create_in_investigation(&inv_id, entity.clone()).unwrap();
 
@@ -636,7 +662,8 @@ mod tests {
         assert_eq!(found.unwrap().name(), "unique.org");
 
         // Different type should not find it
-        let not_found = repo.find_by_name_and_type(&inv_id, "unique.org", EntityType::IpAddress).unwrap();
+        let not_found =
+            repo.find_by_name_and_type(&inv_id, "unique.org", EntityType::IpAddress).unwrap();
         assert!(not_found.is_none());
     }
 
@@ -682,7 +709,10 @@ mod tests {
         let entity = Entity::builder()
             .entity_type(EntityType::Domain)
             .name("attr-test.org")
-            .attribute(Attribute::new("registrar", AttributeValue::String("Example Registrar".to_string())))
+            .attribute(Attribute::new(
+                "registrar",
+                AttributeValue::String("Example Registrar".to_string()),
+            ))
             .attribute(Attribute::new("port", AttributeValue::Integer(443)))
             .build()
             .unwrap();
@@ -690,7 +720,10 @@ mod tests {
         repo.create_in_investigation(&inv_id, entity.clone()).unwrap();
 
         let fetched = repo.get(&entity.id).unwrap().unwrap();
-        assert_eq!(fetched.attribute("registrar").unwrap().value().as_string(), Some("Example Registrar"));
+        assert_eq!(
+            fetched.attribute("registrar").unwrap().value().as_string(),
+            Some("Example Registrar")
+        );
         assert_eq!(fetched.attribute("port").unwrap().value().as_integer(), Some(443));
     }
 }

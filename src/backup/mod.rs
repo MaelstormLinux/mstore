@@ -7,11 +7,14 @@ use crate::config::{BackupConfig, StoreConfig};
 use crate::database::Database;
 use crate::error::{Error, Result};
 use crate::evidence::EvidenceManager;
-use crate::repositories::{RepositoryAccess, investigations::{Pagination, PaginatedResult, SortOrder}};
+use crate::repositories::{
+    RepositoryAccess,
+    investigations::{PaginatedResult, Pagination, SortOrder},
+};
 use mcore::types::identifiers::InvestigationId;
-use std::path::{Path, PathBuf};
 use std::fs;
 use std::io::{Read, Write};
+use std::path::{Path, PathBuf};
 use std::str::FromStr;
 use walkdir::WalkDir;
 
@@ -64,12 +67,12 @@ pub struct BackupManager {
 
 impl BackupManager {
     /// Create a new backup manager.
-    pub fn new(db: Database, evidence_manager: Option<EvidenceManager>, config: BackupConfig) -> Self {
-        Self {
-            db,
-            evidence_manager,
-            config,
-        }
+    pub fn new(
+        db: Database,
+        evidence_manager: Option<EvidenceManager>,
+        config: BackupConfig,
+    ) -> Self {
+        Self { db, evidence_manager, config }
     }
 
     /// Create a full backup to a directory.
@@ -126,7 +129,10 @@ impl BackupManager {
 
         // Create tar.gz archive
         let file = fs::File::create(archive_path)?;
-        let encoder = flate2::write::GzEncoder::new(file, flate2::Compression::new(self.config.compression_level.into()));
+        let encoder = flate2::write::GzEncoder::new(
+            file,
+            flate2::Compression::new(self.config.compression_level.into()),
+        );
         let mut tar = tar::Builder::new(encoder);
 
         for entry in WalkDir::new(temp_dir.path()) {
@@ -148,48 +154,63 @@ impl BackupManager {
         let mut dump = Vec::new();
         self.db.with_connection(|conn| {
             // Actually, let's use .dump command
-            let mut stmt = conn.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND sql NOT NULL")?;
-        let create_statements: Vec<String> = stmt.query_map([], |row| row.get(0))?
-            .collect::<rusqlite::Result<Vec<String>>>()?;
+            let mut stmt =
+                conn.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND sql NOT NULL")?;
+            let create_statements: Vec<String> =
+                stmt.query_map([], |row| row.get(0))?.collect::<rusqlite::Result<Vec<String>>>()?;
 
-        for sql in create_statements {
-            dump.extend_from_slice(sql.as_bytes());
-            dump.extend_from_slice(b";\n");
-        }
-
-        // Dump data for each table
-        let tables = vec!["investigations", "sources", "entities", "relationships", "observations", "evidence", "collections", "schema_version"];
-        for table in tables {
-            let mut stmt = conn.prepare(&format!("SELECT * FROM {}", table))?;
-            let column_names: Vec<String> = stmt.column_names().map(|s| s.to_string()).collect();
-
-            let rows = stmt.query_map([], |row| {
-                let mut values = Vec::new();
-                for (i, _) in column_names.iter().enumerate() {
-                    let val: Option<String> = row.get::<_, Option<String>>(i)?;
-                    values.push(val.unwrap_or_else(|| "NULL".to_string()));
-                }
-                Ok(values)
-            })?;
-
-            for row in rows {
-                let values = row?;
-                let escaped: Vec<String> = values.iter().map(|v| {
-                    if v == "NULL" {
-                        v.clone()
-                    } else {
-                        format!("'{}'", v.replace('\'', "''"))
-                    }
-                }).collect();
-
-                let insert = format!("INSERT INTO {} ({}) VALUES ({});\n",
-                    table,
-                    column_names.join(", "),
-                    escaped.join(", ")
-                );
-                dump.extend_from_slice(insert.as_bytes());
+            for sql in create_statements {
+                dump.extend_from_slice(sql.as_bytes());
+                dump.extend_from_slice(b";\n");
             }
-        }
+
+            // Dump data for each table
+            let tables = vec![
+                "investigations",
+                "sources",
+                "entities",
+                "relationships",
+                "observations",
+                "evidence",
+                "collections",
+                "schema_version",
+            ];
+            for table in tables {
+                let mut stmt = conn.prepare(&format!("SELECT * FROM {}", table))?;
+                let column_names: Vec<String> =
+                    stmt.column_names().map(|s| s.to_string()).collect();
+
+                let rows = stmt.query_map([], |row| {
+                    let mut values = Vec::new();
+                    for (i, _) in column_names.iter().enumerate() {
+                        let val: Option<String> = row.get::<_, Option<String>>(i)?;
+                        values.push(val.unwrap_or_else(|| "NULL".to_string()));
+                    }
+                    Ok(values)
+                })?;
+
+                for row in rows {
+                    let values = row?;
+                    let escaped: Vec<String> = values
+                        .iter()
+                        .map(|v| {
+                            if v == "NULL" {
+                                v.clone()
+                            } else {
+                                format!("'{}'", v.replace('\'', "''"))
+                            }
+                        })
+                        .collect();
+
+                    let insert = format!(
+                        "INSERT INTO {} ({}) VALUES ({});\n",
+                        table,
+                        column_names.join(", "),
+                        escaped.join(", ")
+                    );
+                    dump.extend_from_slice(insert.as_bytes());
+                }
+            }
 
             Ok::<(), Error>(())
         })?;
@@ -216,19 +237,21 @@ impl BackupManager {
 
         for inv in inv_list.items {
             let entity_count = entity_repo.count(
-                crate::repositories::entities::EntityFilter::default().investigation_id(inv.id)
+                crate::repositories::entities::EntityFilter::default().investigation_id(inv.id),
             )?;
 
             let relationship_count = rel_repo.count(
-                crate::repositories::relationships::RelationshipFilter::default().investigation_id(inv.id)
+                crate::repositories::relationships::RelationshipFilter::default()
+                    .investigation_id(inv.id),
             )?;
 
             let observation_count = obs_repo.count(
-                crate::repositories::observations::ObservationFilter::default().investigation_id(inv.id)
+                crate::repositories::observations::ObservationFilter::default()
+                    .investigation_id(inv.id),
             )?;
 
             let evidence_count = evd_repo.count(
-                crate::repositories::evidence::EvidenceFilter::default().investigation_id(inv.id)
+                crate::repositories::evidence::EvidenceFilter::default().investigation_id(inv.id),
             )?;
 
             let evidence_size = evd_repo.total_size(&inv.id)?;
@@ -248,7 +271,11 @@ impl BackupManager {
     }
 
     /// Copy evidence files to backup directory.
-    fn copy_evidence_files(&self, backup_dir: &Path, evidence_mgr: &EvidenceManager) -> Result<(usize, u64)> {
+    fn copy_evidence_files(
+        &self,
+        backup_dir: &Path,
+        evidence_mgr: &EvidenceManager,
+    ) -> Result<(usize, u64)> {
         let evidence_dir = backup_dir.join("evidence");
         fs::create_dir_all(&evidence_dir)?;
 
@@ -314,16 +341,20 @@ pub struct RestoreManager {
 
 impl RestoreManager {
     /// Create a new restore manager.
-    pub fn new(db: Database, evidence_manager: Option<EvidenceManager>, config: BackupConfig) -> Self {
-        Self {
-            db,
-            evidence_manager,
-            config,
-        }
+    pub fn new(
+        db: Database,
+        evidence_manager: Option<EvidenceManager>,
+        config: BackupConfig,
+    ) -> Self {
+        Self { db, evidence_manager, config }
     }
 
     /// Restore from a backup directory.
-    pub fn restore_from_directory(&self, backup_dir: &Path, overwrite: bool) -> Result<BackupManifest> {
+    pub fn restore_from_directory(
+        &self,
+        backup_dir: &Path,
+        overwrite: bool,
+    ) -> Result<BackupManifest> {
         // Read manifest
         let manifest_path = backup_dir.join("manifest.json");
         let manifest_json = fs::read_to_string(&manifest_path)?;
@@ -338,7 +369,10 @@ impl RestoreManager {
                 let inv_id = InvestigationId::from_str(&inv_info.id)
                     .map_err(|e| Error::validation(e.to_string()))?;
                 if self.db.investigations().exists(&inv_id)? {
-                    return Err(Error::backup(format!("investigation {} already exists (use overwrite=true)", inv_info.id)));
+                    return Err(Error::backup(format!(
+                        "investigation {} already exists (use overwrite=true)",
+                        inv_info.id
+                    )));
                 }
             }
         }
@@ -361,7 +395,11 @@ impl RestoreManager {
     }
 
     /// Restore from a compressed archive.
-    pub fn restore_from_archive(&self, archive_path: &Path, overwrite: bool) -> Result<BackupManifest> {
+    pub fn restore_from_archive(
+        &self,
+        archive_path: &Path,
+        overwrite: bool,
+    ) -> Result<BackupManifest> {
         let temp_dir = tempfile::TempDir::new()?;
 
         // Extract archive
@@ -396,7 +434,11 @@ impl RestoreManager {
     }
 
     /// Restore evidence files.
-    fn restore_evidence_files(&self, evidence_dir: &Path, evidence_mgr: &EvidenceManager) -> Result<()> {
+    fn restore_evidence_files(
+        &self,
+        evidence_dir: &Path,
+        evidence_mgr: &EvidenceManager,
+    ) -> Result<()> {
         let storage = evidence_mgr.storage();
 
         for entry in WalkDir::new(evidence_dir) {
@@ -432,9 +474,7 @@ mod tests {
         let db_path = temp_dir.path().join("test.db");
         let evidence_path = temp_dir.path().join("evidence");
 
-        let config = StoreConfig::new()
-            .database_path(&db_path)
-            .evidence_path(&evidence_path);
+        let config = StoreConfig::new().database_path(&db_path).evidence_path(&evidence_path);
 
         let db = Database::open(config.clone()).unwrap();
         let evidence_mgr = EvidenceManager::new(evidence_path, EvidenceConfig::default()).unwrap();

@@ -5,7 +5,7 @@ use crate::error::{Error, Result};
 use mcore::types::identifiers::InvestigationId;
 use mcore::types::timestamps::Timestamp;
 use mcore::types::version::SchemaVersion;
-use rusqlite::{params, OptionalExtension};
+use rusqlite::{OptionalExtension, params};
 use serde_json::Value;
 use std::collections::HashMap;
 use std::str::FromStr;
@@ -140,19 +140,13 @@ pub struct Pagination {
 
 impl Default for Pagination {
     fn default() -> Self {
-        Self {
-            offset: 0,
-            limit: 50,
-        }
+        Self { offset: 0, limit: 50 }
     }
 }
 
 impl Pagination {
     pub fn new(offset: usize, limit: usize) -> Self {
-        Self {
-            offset,
-            limit: limit.min(1000).max(1),
-        }
+        Self { offset, limit: limit.min(1000).max(1) }
     }
 
     pub fn limit(mut self, limit: usize) -> Self {
@@ -215,12 +209,7 @@ pub struct PaginatedResult<T> {
 
 impl<T> PaginatedResult<T> {
     pub fn new(items: Vec<T>, total: usize, offset: usize, limit: usize) -> Self {
-        Self {
-            items,
-            total,
-            offset,
-            limit,
-        }
+        Self { items, total, offset, limit }
     }
 
     pub fn has_more(&self) -> bool {
@@ -228,11 +217,7 @@ impl<T> PaginatedResult<T> {
     }
 
     pub fn next_offset(&self) -> Option<usize> {
-        if self.has_more() {
-            Some(self.offset + self.limit)
-        } else {
-            None
-        }
+        if self.has_more() { Some(self.offset + self.limit) } else { None }
     }
 }
 
@@ -297,10 +282,7 @@ impl<'a> InvestigationRepository<'a> {
 
     /// Update an investigation.
     pub fn update(&self, investigation: Investigation) -> Result<Investigation> {
-        let updated = Investigation {
-            updated_at: Timestamp::now(),
-            ..investigation
-        };
+        let updated = Investigation { updated_at: Timestamp::now(), ..investigation };
 
         self.db.with_connection(|conn| {
             let rows = conn.execute(
@@ -343,7 +325,26 @@ impl<'a> InvestigationRepository<'a> {
                 return Err(Error::not_found(format!("investigation not found: {}", id)));
             }
 
-            self.get(id)?.ok_or_else(|| Error::not_found(format!("investigation not found: {}", id)))
+            // Fetch the updated investigation within the same connection
+            let mut stmt = conn.prepare(
+                "SELECT id, name, description, status, created_at, updated_at, archived_at, schema_version, metadata
+                 FROM investigations WHERE id = ?"
+            )?;
+            let result = stmt.query_row(params![id.to_string()], |row| {
+                Ok(Investigation {
+                    id: InvestigationId::from_str(&row.get::<_, String>(0)?).unwrap(),
+                    name: row.get(1)?,
+                    description: row.get(2)?,
+                    status: InvestigationStatus::from_str(&row.get::<_, String>(3)?).unwrap(),
+                    created_at: Timestamp::from_rfc3339(&row.get::<_, String>(4)?).unwrap(),
+                    updated_at: Timestamp::from_rfc3339(&row.get::<_, String>(5)?).unwrap(),
+                    archived_at: row.get::<_, Option<String>>(6)?.map(|s| Timestamp::from_rfc3339(&s).unwrap()),
+                    schema_version: SchemaVersion::parse(&row.get::<_, String>(7)?).unwrap(),
+                    metadata: serde_json::from_str(&row.get::<_, String>(8)?).unwrap(),
+                })
+            })?;
+
+            Ok(result)
         })
     }
 
@@ -351,7 +352,8 @@ impl<'a> InvestigationRepository<'a> {
     pub fn delete(&self, id: &InvestigationId, hard: bool) -> Result<()> {
         if hard {
             self.db.with_connection(|conn| {
-                let rows = conn.execute("DELETE FROM investigations WHERE id = ?", params![id.to_string()])?;
+                let rows = conn
+                    .execute("DELETE FROM investigations WHERE id = ?", params![id.to_string()])?;
                 if rows == 0 {
                     return Err(Error::not_found(format!("investigation not found: {}", id)));
                 }
@@ -363,7 +365,13 @@ impl<'a> InvestigationRepository<'a> {
     }
 
     /// List investigations with pagination and filtering.
-    pub fn list(&self, filter: InvestigationFilter, pagination: Pagination, sort_by: Option<&str>, sort_order: SortOrder) -> Result<PaginatedResult<Investigation>> {
+    pub fn list(
+        &self,
+        filter: InvestigationFilter,
+        pagination: Pagination,
+        sort_by: Option<&str>,
+        sort_order: SortOrder,
+    ) -> Result<PaginatedResult<Investigation>> {
         self.db.with_connection(|conn| {
             let mut where_clauses = Vec::new();
             let mut params: Vec<Box<dyn rusqlite::ToSql>> = Vec::new();
@@ -476,7 +484,10 @@ impl<'a> InvestigationRepository<'a> {
 
             let count_sql = format!("SELECT COUNT(*) FROM investigations {}", where_clause);
             let mut stmt = conn.prepare(&count_sql)?;
-            let total: usize = stmt.query_row(params.iter().map(|p| p.as_ref()).collect::<Vec<_>>().as_slice(), |row| row.get::<_, i64>(0).map(|v| v as usize))?;
+            let total: usize = stmt.query_row(
+                params.iter().map(|p| p.as_ref()).collect::<Vec<_>>().as_slice(),
+                |row| row.get::<_, i64>(0).map(|v| v as usize),
+            )?;
             Ok(total)
         })
     }
@@ -514,9 +525,9 @@ impl<'a> InvestigationRepository<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::repositories::RepositoryAccess;
     use crate::config::StoreConfig;
     use crate::database::Database;
+    use crate::repositories::RepositoryAccess;
     use mcore::types::identifiers::InvestigationId;
     use tempfile::TempDir;
 
@@ -525,9 +536,7 @@ mod tests {
         let db_path = temp_dir.path().join("test.db");
         let evidence_path = temp_dir.path().join("evidence");
 
-        let config = StoreConfig::new()
-            .database_path(&db_path)
-            .evidence_path(&evidence_path);
+        let config = StoreConfig::new().database_path(&db_path).evidence_path(&evidence_path);
 
         Database::open(config).unwrap()
     }
@@ -554,10 +563,7 @@ mod tests {
         let db = setup_db();
         let repo = db.investigations();
 
-        let inv = Investigation::builder()
-            .name("Test Investigation")
-            .build()
-            .unwrap();
+        let inv = Investigation::builder().name("Test Investigation").build().unwrap();
         let id = inv.id;
 
         repo.create(inv).unwrap();
@@ -582,10 +588,7 @@ mod tests {
         let db = setup_db();
         let repo = db.investigations();
 
-        let inv = Investigation::builder()
-            .name("Original Name")
-            .build()
-            .unwrap();
+        let inv = Investigation::builder().name("Original Name").build().unwrap();
         let id = inv.id;
 
         repo.create(inv).unwrap();
@@ -605,10 +608,7 @@ mod tests {
         let db = setup_db();
         let repo = db.investigations();
 
-        let inv = Investigation::builder()
-            .name("To Archive")
-            .build()
-            .unwrap();
+        let inv = Investigation::builder().name("To Archive").build().unwrap();
         let id = inv.id;
 
         repo.create(inv).unwrap();
@@ -623,10 +623,7 @@ mod tests {
         let db = setup_db();
         let repo = db.investigations();
 
-        let inv = Investigation::builder()
-            .name("To Delete")
-            .build()
-            .unwrap();
+        let inv = Investigation::builder().name("To Delete").build().unwrap();
         let id = inv.id;
 
         repo.create(inv).unwrap();
@@ -642,10 +639,7 @@ mod tests {
         let db = setup_db();
         let repo = db.investigations();
 
-        let inv = Investigation::builder()
-            .name("To Hard Delete")
-            .build()
-            .unwrap();
+        let inv = Investigation::builder().name("To Hard Delete").build().unwrap();
         let id = inv.id;
 
         repo.create(inv).unwrap();
@@ -662,19 +656,14 @@ mod tests {
         let repo = db.investigations();
 
         for i in 0..5 {
-            let inv = Investigation::builder()
-                .name(format!("Investigation {}", i))
-                .build()
-                .unwrap();
+            let inv =
+                Investigation::builder().name(format!("Investigation {}", i)).build().unwrap();
             repo.create(inv).unwrap();
         }
 
-        let result = repo.list(
-            InvestigationFilter::default(),
-            Pagination::new(0, 10),
-            None,
-            SortOrder::Desc,
-        ).unwrap();
+        let result = repo
+            .list(InvestigationFilter::default(), Pagination::new(0, 10), None, SortOrder::Desc)
+            .unwrap();
 
         assert_eq!(result.items.len(), 5);
         assert_eq!(result.total, 5);
@@ -703,12 +692,14 @@ mod tests {
             repo.create(inv).unwrap();
         }
 
-        let result = repo.list(
-            InvestigationFilter::default().status(InvestigationStatus::Active),
-            Pagination::new(0, 10),
-            None,
-            SortOrder::Desc,
-        ).unwrap();
+        let result = repo
+            .list(
+                InvestigationFilter::default().status(InvestigationStatus::Active),
+                Pagination::new(0, 10),
+                None,
+                SortOrder::Desc,
+            )
+            .unwrap();
 
         assert_eq!(result.items.len(), 3);
         assert_eq!(result.total, 3);
@@ -720,39 +711,27 @@ mod tests {
         let repo = db.investigations();
 
         for i in 0..15 {
-            let inv = Investigation::builder()
-                .name(format!("Inv {}", i))
-                .build()
-                .unwrap();
+            let inv = Investigation::builder().name(format!("Inv {}", i)).build().unwrap();
             repo.create(inv).unwrap();
         }
 
-        let page1 = repo.list(
-            InvestigationFilter::default(),
-            Pagination::new(0, 5),
-            None,
-            SortOrder::Desc,
-        ).unwrap();
+        let page1 = repo
+            .list(InvestigationFilter::default(), Pagination::new(0, 5), None, SortOrder::Desc)
+            .unwrap();
 
         assert_eq!(page1.items.len(), 5);
         assert!(page1.has_more());
 
-        let page2 = repo.list(
-            InvestigationFilter::default(),
-            Pagination::new(5, 5),
-            None,
-            SortOrder::Desc,
-        ).unwrap();
+        let page2 = repo
+            .list(InvestigationFilter::default(), Pagination::new(5, 5), None, SortOrder::Desc)
+            .unwrap();
 
         assert_eq!(page2.items.len(), 5);
         assert!(page2.has_more());
 
-        let page3 = repo.list(
-            InvestigationFilter::default(),
-            Pagination::new(10, 5),
-            None,
-            SortOrder::Desc,
-        ).unwrap();
+        let page3 = repo
+            .list(InvestigationFilter::default(), Pagination::new(10, 5), None, SortOrder::Desc)
+            .unwrap();
 
         assert_eq!(page3.items.len(), 5);
         assert!(!page3.has_more());
@@ -763,10 +742,7 @@ mod tests {
         let db = setup_db();
         let repo = db.investigations();
 
-        let inv = Investigation::builder()
-            .name("Exists Test")
-            .build()
-            .unwrap();
+        let inv = Investigation::builder().name("Exists Test").build().unwrap();
         let id = inv.id;
 
         assert!(!repo.exists(&id).unwrap());
@@ -784,10 +760,7 @@ mod tests {
         assert_eq!(repo.count(InvestigationFilter::default()).unwrap(), 0);
 
         for i in 0..3 {
-            let inv = Investigation::builder()
-                .name(format!("Inv {}", i))
-                .build()
-                .unwrap();
+            let inv = Investigation::builder().name(format!("Inv {}", i)).build().unwrap();
             repo.create(inv).unwrap();
         }
 

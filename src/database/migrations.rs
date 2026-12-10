@@ -1,7 +1,7 @@
 //! Database migrations for mstore.
 
 use crate::database::connection::DatabaseConnection;
-use crate::database::schema::{get_schema_version, set_schema_version, SCHEMA_VERSION};
+use crate::database::schema::{SCHEMA_VERSION, get_schema_version, set_schema_version};
 use crate::error::{Error, Result};
 use rusqlite::Connection;
 use std::collections::HashMap;
@@ -31,9 +31,7 @@ pub struct MigrationManager {
 impl MigrationManager {
     /// Create a new migration manager.
     pub fn new() -> Self {
-        Self {
-            migrations: HashMap::new(),
-        }
+        Self { migrations: HashMap::new() }
     }
 
     /// Register a migration.
@@ -93,7 +91,11 @@ impl MigrationManager {
                     db.with_connection_mut(|conn| {
                         let tx = conn.transaction()?;
                         migration.rollback(&tx)?;
-                        set_schema_version(&tx, version - 1, &format!("Rollback {}", migration.description()))?;
+                        set_schema_version(
+                            &tx,
+                            version - 1,
+                            &format!("Rollback {}", migration.description()),
+                        )?;
                         tx.commit()?;
                         Ok::<_, Error>(())
                     })?;
@@ -133,13 +135,13 @@ pub struct MigrationTemplate {
 
 impl MigrationTemplate {
     /// Create a new migration template.
-    pub fn new(version: u32, description: &'static str, up_sql: &'static str, down_sql: Option<&'static str>) -> Self {
-        Self {
-            version,
-            description,
-            up_sql,
-            down_sql,
-        }
+    pub fn new(
+        version: u32,
+        description: &'static str,
+        up_sql: &'static str,
+        down_sql: Option<&'static str>,
+    ) -> Self {
+        Self { version, description, up_sql, down_sql }
     }
 }
 
@@ -373,9 +375,7 @@ mod tests {
         let db_path = temp_dir.path().join("test.db");
         let evidence_path = temp_dir.path().join("evidence");
 
-        let config = StoreConfig::new()
-            .database_path(&db_path)
-            .evidence_path(&evidence_path);
+        let config = StoreConfig::new().database_path(&db_path).evidence_path(&evidence_path);
 
         let db = DatabaseConnection::open(config).unwrap();
         let manager = MigrationManager::new();

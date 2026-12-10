@@ -1,7 +1,7 @@
 //! Database connection management for mstore.
 
 use crate::config::StoreConfig;
-use crate::database::schema::{initialize_schema, SCHEMA_VERSION};
+use crate::database::schema::{SCHEMA_VERSION, initialize_schema};
 use crate::error::{Error, Result};
 use rusqlite::{Connection, OpenFlags};
 use std::path::Path;
@@ -42,10 +42,7 @@ impl DatabaseConnection {
             )));
         }
 
-        Ok(Self {
-            conn: Arc::new(Mutex::new(conn)),
-            config,
-        })
+        Ok(Self { conn: Arc::new(Mutex::new(conn)), config })
     }
 
     /// Open a read-only database connection.
@@ -70,10 +67,7 @@ impl DatabaseConnection {
             )));
         }
 
-        Ok(Self {
-            conn: Arc::new(Mutex::new(conn)),
-            config,
-        })
+        Ok(Self { conn: Arc::new(Mutex::new(conn)), config })
     }
 
     /// Configure the database connection with PRAGMA settings.
@@ -91,32 +85,16 @@ impl DatabaseConnection {
         }
 
         // Set busy timeout
-        conn.pragma_update(
-            None,
-            "busy_timeout",
-            &config.busy_timeout_ms.to_string(),
-        )?;
+        conn.pragma_update(None, "busy_timeout", &config.busy_timeout_ms.to_string())?;
 
         // Set page size (must be set before any tables created)
-        conn.pragma_update(
-            None,
-            "page_size",
-            &config.page_size.to_string(),
-        )?;
+        conn.pragma_update(None, "page_size", &config.page_size.to_string())?;
 
         // Set cache size
-        conn.pragma_update(
-            None,
-            "cache_size",
-            &config.cache_size.to_string(),
-        )?;
+        conn.pragma_update(None, "cache_size", &config.cache_size.to_string())?;
 
         // Set synchronous mode
-        conn.pragma_update(
-            None,
-            "synchronous",
-            &config.synchronous.to_string(),
-        )?;
+        conn.pragma_update(None, "synchronous", &config.synchronous.to_string())?;
 
         // Enable query optimizer
         conn.execute("PRAGMA optimize", [])?;
@@ -227,10 +205,7 @@ impl DatabaseConnection {
 
 impl Clone for DatabaseConnection {
     fn clone(&self) -> Self {
-        Self {
-            conn: Arc::clone(&self.conn),
-            config: self.config.clone(),
-        }
+        Self { conn: Arc::clone(&self.conn), config: self.config.clone() }
     }
 }
 
@@ -251,10 +226,7 @@ impl ConnectionPool {
             connections.push(DatabaseConnection::open(config.clone())?);
         }
 
-        Ok(Self {
-            connections,
-            config,
-        })
+        Ok(Self { connections, config })
     }
 
     /// Get a connection from the pool (round-robin).
@@ -286,9 +258,7 @@ mod tests {
         let db_path = temp_dir.path().join("test.db");
         let evidence_path = temp_dir.path().join("evidence");
 
-        let config = StoreConfig::new()
-            .database_path(&db_path)
-            .evidence_path(&evidence_path);
+        let config = StoreConfig::new().database_path(&db_path).evidence_path(&evidence_path);
 
         let conn = DatabaseConnection::open(config).unwrap();
         assert!(conn.database_path().exists());
@@ -300,9 +270,7 @@ mod tests {
         let db_path = temp_dir.path().join("test.db");
         let evidence_path = temp_dir.path().join("evidence");
 
-        let config = StoreConfig::new()
-            .database_path(&db_path)
-            .evidence_path(&evidence_path);
+        let config = StoreConfig::new().database_path(&db_path).evidence_path(&evidence_path);
 
         // First create the database
         let _ = DatabaseConnection::open(config.clone()).unwrap();
@@ -318,9 +286,7 @@ mod tests {
         let db_path = temp_dir.path().join("test.db");
         let evidence_path = temp_dir.path().join("evidence");
 
-        let config = StoreConfig::new()
-            .database_path(&db_path)
-            .evidence_path(&evidence_path);
+        let config = StoreConfig::new().database_path(&db_path).evidence_path(&evidence_path);
 
         let conn = DatabaseConnection::open(config).unwrap();
 
@@ -338,14 +304,13 @@ mod tests {
         let db_path = temp_dir.path().join("test.db");
         let evidence_path = temp_dir.path().join("evidence");
 
-        let config = StoreConfig::new()
-            .database_path(&db_path)
-            .evidence_path(&evidence_path);
+        let config = StoreConfig::new().database_path(&db_path).evidence_path(&evidence_path);
 
         let conn = DatabaseConnection::open(config).unwrap();
 
         let result = conn.read_transaction(|tx| {
-            let count: i64 = tx.query_row("SELECT COUNT(*) FROM investigations", [], |row| row.get(0))?;
+            let count: i64 =
+                tx.query_row("SELECT COUNT(*) FROM investigations", [], |row| row.get(0))?;
             Ok::<i64, Error>(count)
         });
         assert!(result.is_ok());
@@ -357,9 +322,7 @@ mod tests {
         let db_path = temp_dir.path().join("test.db");
         let evidence_path = temp_dir.path().join("evidence");
 
-        let config = StoreConfig::new()
-            .database_path(&db_path)
-            .evidence_path(&evidence_path);
+        let config = StoreConfig::new().database_path(&db_path).evidence_path(&evidence_path);
 
         let conn = DatabaseConnection::open(config).unwrap();
 
@@ -373,9 +336,7 @@ mod tests {
         let db_path = temp_dir.path().join("test.db");
         let evidence_path = temp_dir.path().join("evidence");
 
-        let config = StoreConfig::new()
-            .database_path(&db_path)
-            .evidence_path(&evidence_path);
+        let config = StoreConfig::new().database_path(&db_path).evidence_path(&evidence_path);
 
         let conn = DatabaseConnection::open(config).unwrap();
 
@@ -389,9 +350,7 @@ mod tests {
         let db_path = temp_dir.path().join("test.db");
         let evidence_path = temp_dir.path().join("evidence");
 
-        let config = StoreConfig::new()
-            .database_path(&db_path)
-            .evidence_path(&evidence_path);
+        let config = StoreConfig::new().database_path(&db_path).evidence_path(&evidence_path);
 
         let conn = DatabaseConnection::open(config).unwrap();
         let cloned = conn.clone();

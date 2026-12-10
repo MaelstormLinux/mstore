@@ -33,22 +33,12 @@ pub struct IntegrityResult {
 impl IntegrityResult {
     /// Create a successful result.
     pub fn success(expected: IntegrityHash, actual: IntegrityHash) -> Self {
-        Self {
-            verified: true,
-            expected_hash: expected,
-            actual_hash: actual,
-            error: None,
-        }
+        Self { verified: true, expected_hash: expected, actual_hash: actual, error: None }
     }
 
     /// Create a failure result.
     pub fn failure(expected: IntegrityHash, actual: IntegrityHash, error: String) -> Self {
-        Self {
-            verified: false,
-            expected_hash: expected,
-            actual_hash: actual,
-            error: Some(error),
-        }
+        Self { verified: false, expected_hash: expected, actual_hash: actual, error: Some(error) }
     }
 
     /// Create an error result.
@@ -69,7 +59,11 @@ pub fn verify_integrity_detailed(path: &Path, expected: &IntegrityHash) -> Resul
             if actual.equals(expected) {
                 Ok(IntegrityResult::success((*expected).clone(), actual))
             } else {
-                Ok(IntegrityResult::failure((*expected).clone(), actual, "hash mismatch".to_string()))
+                Ok(IntegrityResult::failure(
+                    (*expected).clone(),
+                    actual,
+                    "hash mismatch".to_string(),
+                ))
             }
         }
         Err(e) => Ok(IntegrityResult::error((*expected).clone(), e.to_string())),
@@ -78,9 +72,13 @@ pub fn verify_integrity_detailed(path: &Path, expected: &IntegrityHash) -> Resul
 
 /// Verify multiple files integrity.
 pub fn verify_batch(paths: &[(&Path, &IntegrityHash)]) -> Vec<IntegrityResult> {
-    paths.iter().map(|(path, expected)| {
-        verify_integrity_detailed(path, expected).unwrap_or_else(|e| IntegrityResult::error((*expected).clone(), e.to_string()))
-    }).collect()
+    paths
+        .iter()
+        .map(|(path, expected)| {
+            verify_integrity_detailed(path, expected)
+                .unwrap_or_else(|e| IntegrityResult::error((*expected).clone(), e.to_string()))
+        })
+        .collect()
 }
 
 /// Check if a file has been modified since a reference hash.
@@ -98,8 +96,8 @@ pub fn generate_hash(path: &Path, algorithm: HashAlgorithm) -> Result<IntegrityH
 mod tests {
     use super::*;
     use mcore::evidence::integrity::{HashAlgorithm, IntegrityHash};
-    use tempfile::NamedTempFile;
     use std::io::Write;
+    use tempfile::NamedTempFile;
 
     #[test]
     fn test_verify_integrity() {
@@ -180,10 +178,7 @@ mod tests {
         let hash1 = compute_hash(temp_file1.path(), HashAlgorithm::Sha256).unwrap();
         let hash2 = compute_hash(temp_file2.path(), HashAlgorithm::Sha256).unwrap();
 
-        let paths = vec![
-            (temp_file1.path(), &hash1),
-            (temp_file2.path(), &hash2),
-        ];
+        let paths = vec![(temp_file1.path(), &hash1), (temp_file2.path(), &hash2)];
 
         let results = verify_batch(&paths);
         assert_eq!(results.len(), 2);

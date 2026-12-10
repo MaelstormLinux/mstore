@@ -1,29 +1,20 @@
 //! Integration tests for mstore.
 
-use mstore::{
-    config::StoreConfig,
-    database::Database,
-    RepositoryAccess,
-    SearchEngine,
-    SearchQuery,
-    SearchResultType,
-    ValidationBuilder,
-    Investigation,
-    InvestigationFilter,
-    InvestigationStatus,
-    Pagination,
-    SortOrder,
-};
 use mcore::{
+    evidence::reference::EvidenceType,
     intelligence::{
         attribute::{Attribute, AttributeValue},
         entity::{Entity, EntityType},
-        relationship::{Relationship, RelationshipType},
         observation::{Observation, ObservationType},
+        relationship::{Relationship, RelationshipType},
     },
-    provenance::source::{Source, SourceType, SourceReliability},
-    evidence::reference::EvidenceType,
+    provenance::source::{Source, SourceReliability, SourceType},
     types::identifiers::{InvestigationId, SourceId},
+};
+use mstore::{
+    Investigation, InvestigationFilter, InvestigationStatus, Pagination, RepositoryAccess,
+    SearchEngine, SearchQuery, SearchResultType, SortOrder, ValidationBuilder, config::StoreConfig,
+    database::Database,
 };
 use tempfile::TempDir;
 
@@ -32,9 +23,7 @@ fn setup_store() -> (Database, TempDir) {
     let db_path = temp_dir.path().join("test.db");
     let evidence_path = temp_dir.path().join("evidence");
 
-    let config = StoreConfig::new()
-        .database_path(&db_path)
-        .evidence_path(&evidence_path);
+    let config = StoreConfig::new().database_path(&db_path).evidence_path(&evidence_path);
 
     let db = Database::open(config).unwrap();
     (db, temp_dir)
@@ -72,7 +61,10 @@ fn test_full_investigation_workflow() {
         .entity_type(EntityType::Domain)
         .name("example.org")
         .source(source_id)
-        .attribute(Attribute::new("registrar", AttributeValue::String("Example Registrar".to_string())))
+        .attribute(Attribute::new(
+            "registrar",
+            AttributeValue::String("Example Registrar".to_string()),
+        ))
         .build()
         .unwrap();
     let entity_id = entity.id;
@@ -129,11 +121,14 @@ fn test_full_investigation_workflow() {
 
     // Test search
     let engine = SearchEngine::new(&db);
-    let results = engine.search(SearchQuery::new()
-        .investigation(inv_id)
-        .result_types(vec![SearchResultType::Entity])
-        .limit(10)
-    ).unwrap();
+    let results = engine
+        .search(
+            SearchQuery::new()
+                .investigation(inv_id)
+                .result_types(vec![SearchResultType::Entity])
+                .limit(10),
+        )
+        .unwrap();
     assert_eq!(results.total, 2);
 }
 
@@ -148,22 +143,25 @@ fn test_evidence_workflow() {
     let evidence_mgr = mstore::evidence::EvidenceManager::new(
         temp_dir.path().join("evidence"),
         mstore::config::EvidenceConfig::default(),
-    ).unwrap();
+    )
+    .unwrap();
 
     // Create a test file
     let test_file = temp_dir.path().join("test_evidence.txt");
     std::fs::write(&test_file, b"Evidence content for testing").unwrap();
 
     // Import evidence
-    let evidence = evidence_mgr.import_file(
-        &test_file,
-        &inv_id,
-        EvidenceType::File,
-        source_id,
-        Some("evidence.txt".to_string()),
-        Some("text/plain".to_string()),
-        Some("Test evidence file".to_string()),
-    ).unwrap();
+    let evidence = evidence_mgr
+        .import_file(
+            &test_file,
+            &inv_id,
+            EvidenceType::File,
+            source_id,
+            Some("evidence.txt".to_string()),
+            Some("text/plain".to_string()),
+            Some("Test evidence file".to_string()),
+        )
+        .unwrap();
 
     // Store in database
     db.evidence().create_in_investigation(&inv_id, evidence.clone()).unwrap();
@@ -181,15 +179,17 @@ fn test_evidence_workflow() {
     assert_eq!(metadata.mime_type, Some("text/plain".to_string()));
 
     // Test deduplication - import same content again
-    let evidence2 = evidence_mgr.import_file(
-        &test_file,
-        &inv_id,
-        EvidenceType::File,
-        source_id,
-        Some("evidence2.txt".to_string()),
-        Some("text/plain".to_string()),
-        None,
-    ).unwrap();
+    let evidence2 = evidence_mgr
+        .import_file(
+            &test_file,
+            &inv_id,
+            EvidenceType::File,
+            source_id,
+            Some("evidence2.txt".to_string()),
+            Some("text/plain".to_string()),
+            None,
+        )
+        .unwrap();
 
     // Should have same hash
     assert_eq!(evidence.integrity_hash(), evidence2.integrity_hash());
@@ -201,10 +201,7 @@ fn test_evidence_workflow() {
 fn test_pagination_and_filtering() {
     let (db, _temp_dir) = setup_store();
 
-    let inv = Investigation::builder()
-        .name("Pagination Test")
-        .build()
-        .unwrap();
+    let inv = Investigation::builder().name("Pagination Test").build().unwrap();
     let inv_id = inv.id;
     db.investigations().create(inv).unwrap();
 
@@ -247,20 +244,26 @@ fn test_pagination_and_filtering() {
     assert!(!page4.has_more());
 
     // Test filtering by type
-    let domains = db.entities().by_type(&inv_id, EntityType::Domain, Pagination::new(0, 100)).unwrap();
+    let domains =
+        db.entities().by_type(&inv_id, EntityType::Domain, Pagination::new(0, 100)).unwrap();
     assert_eq!(domains.items.len(), 10);
 
-    let ips = db.entities().by_type(&inv_id, EntityType::IpAddress, Pagination::new(0, 100)).unwrap();
+    let ips =
+        db.entities().by_type(&inv_id, EntityType::IpAddress, Pagination::new(0, 100)).unwrap();
     assert_eq!(ips.items.len(), 10);
 
     // Test investigation filtering
     let active_filter = InvestigationFilter::default().status(InvestigationStatus::Active);
     let archived_filter = InvestigationFilter::default().status(InvestigationStatus::Archived);
 
-    let active = db.investigations().list(active_filter, Default::default(), None, SortOrder::Desc).unwrap();
+    let active =
+        db.investigations().list(active_filter, Default::default(), None, SortOrder::Desc).unwrap();
     assert_eq!(active.total, 1);
 
-    let archived = db.investigations().list(archived_filter, Default::default(), None, SortOrder::Desc).unwrap();
+    let archived = db
+        .investigations()
+        .list(archived_filter, Default::default(), None, SortOrder::Desc)
+        .unwrap();
     assert_eq!(archived.total, 0);
 }
 
@@ -269,10 +272,7 @@ fn test_transactions() {
     let (db, _temp_dir) = setup_store();
 
     // Create an investigation through the repository
-    let inv = Investigation::builder()
-        .name("Transaction Test")
-        .build()
-        .unwrap();
+    let inv = Investigation::builder().name("Transaction Test").build().unwrap();
     let inv_id = inv.id;
     db.investigations().create(inv).unwrap();
 
@@ -291,10 +291,16 @@ fn test_transactions() {
     assert!(result.is_err());
 
     // Verify rollback worked
-    let count: i64 = db.read_transaction(|tx| {
-        tx.query_row("SELECT COUNT(*) FROM investigations WHERE id = ?", ["inv_rollback"], |row| row.get(0))
+    let count: i64 = db
+        .read_transaction(|tx| {
+            tx.query_row(
+                "SELECT COUNT(*) FROM investigations WHERE id = ?",
+                ["inv_rollback"],
+                |row| row.get(0),
+            )
             .map_err(mstore::Error::from)
-    }).unwrap();
+        })
+        .unwrap();
     assert_eq!(count, 0);
 }
 
@@ -303,10 +309,7 @@ fn test_backup_and_restore() {
     let (db, temp_dir) = setup_store();
 
     // Create some test data
-    let inv = Investigation::builder()
-        .name("Backup Test")
-        .build()
-        .unwrap();
+    let inv = Investigation::builder().name("Backup Test").build().unwrap();
     let inv_id = inv.id;
     db.investigations().create(inv).unwrap();
 
@@ -335,9 +338,8 @@ fn test_backup_and_restore() {
     // Create a new database for restore
     let restore_db_path = temp_dir.path().join("restore.db");
     let restore_evidence_path = temp_dir.path().join("restore_evidence");
-    let restore_config = StoreConfig::new()
-        .database_path(&restore_db_path)
-        .evidence_path(&restore_evidence_path);
+    let restore_config =
+        StoreConfig::new().database_path(&restore_db_path).evidence_path(&restore_evidence_path);
 
     let restore_db = Database::open(restore_config).unwrap();
 
@@ -385,10 +387,8 @@ fn test_concurrent_access() {
     for i in 0..10 {
         let db_clone = Arc::clone(&db);
         let handle = thread::spawn(move || {
-            let inv = Investigation::builder()
-                .name(format!("Concurrent Test {}", i))
-                .build()
-                .unwrap();
+            let inv =
+                Investigation::builder().name(format!("Concurrent Test {}", i)).build().unwrap();
             let inv_id = inv.id;
             db_clone.investigations().create(inv).unwrap();
 
@@ -404,7 +404,10 @@ fn test_concurrent_access() {
     }
 
     // Verify all investigations were created
-    let all = db.investigations().list(InvestigationFilter::default(), Pagination::new(0, 100), None, SortOrder::Desc).unwrap();
+    let all = db
+        .investigations()
+        .list(InvestigationFilter::default(), Pagination::new(0, 100), None, SortOrder::Desc)
+        .unwrap();
     assert_eq!(all.total, 10);
 }
 

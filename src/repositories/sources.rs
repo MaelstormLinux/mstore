@@ -2,17 +2,17 @@
 
 use crate::database::Database;
 use crate::error::{Error, Result};
-use crate::repositories::investigations::{Pagination, PaginatedResult, SortOrder};
+use crate::repositories::investigations::{PaginatedResult, Pagination, SortOrder};
+use indexmap::IndexMap;
 use mcore::intelligence::attribute::{Attribute, AttributeValue};
 use mcore::provenance::source::{Source, SourceReliability, SourceType};
 use mcore::types::identifiers::SourceId;
 use mcore::types::timestamps::Timestamp;
 use mcore::types::version::SchemaVersion;
-use indexmap::IndexMap;
-use rusqlite::{params, OptionalExtension};
+use rusqlite::{OptionalExtension, params};
 use serde_json::Value;
-use url::Url;
 use std::str::FromStr;
+use url::Url;
 
 /// Source filter.
 #[derive(Debug, Clone, Default)]
@@ -113,10 +113,7 @@ impl<'a> SourceRepository<'a> {
 
     /// Update a source.
     pub fn update(&self, source: Source) -> Result<Source> {
-        let updated = Source {
-            updated_at: Timestamp::now(),
-            ..source
-        };
+        let updated = Source { updated_at: Timestamp::now(), ..source };
 
         self.db.with_connection(|conn| {
             let attributes_json = attributes_to_json(&updated.attributes)?;
@@ -159,7 +156,13 @@ impl<'a> SourceRepository<'a> {
     }
 
     /// List sources with pagination and filtering.
-    pub fn list(&self, filter: SourceFilter, pagination: Pagination, sort_by: Option<&str>, sort_order: SortOrder) -> Result<PaginatedResult<Source>> {
+    pub fn list(
+        &self,
+        filter: SourceFilter,
+        pagination: Pagination,
+        sort_by: Option<&str>,
+        sort_order: SortOrder,
+    ) -> Result<PaginatedResult<Source>> {
         self.db.with_connection(|conn| {
             let mut where_clauses = Vec::new();
             let mut params: Vec<Box<dyn rusqlite::ToSql>> = Vec::new();
@@ -239,7 +242,11 @@ impl<'a> SourceRepository<'a> {
     }
 
     /// Get sources by type.
-    pub fn by_type(&self, source_type: SourceType, pagination: Pagination) -> Result<PaginatedResult<Source>> {
+    pub fn by_type(
+        &self,
+        source_type: SourceType,
+        pagination: Pagination,
+    ) -> Result<PaginatedResult<Source>> {
         self.list(
             SourceFilter::default().source_type(source_type),
             pagination,
@@ -272,7 +279,10 @@ impl<'a> SourceRepository<'a> {
 
             let count_sql = format!("SELECT COUNT(*) FROM sources {}", where_clause);
             let mut stmt = conn.prepare(&count_sql)?;
-            let total: usize = stmt.query_row(params.iter().map(|p| p.as_ref()).collect::<Vec<_>>().as_slice(), |row| row.get::<_, i64>(0).map(|v| v as usize))?;
+            let total: usize = stmt.query_row(
+                params.iter().map(|p| p.as_ref()).collect::<Vec<_>>().as_slice(),
+                |row| row.get::<_, i64>(0).map(|v| v as usize),
+            )?;
             Ok(total)
         })
     }
@@ -306,8 +316,14 @@ impl<'a> SourceRepository<'a> {
     }
 
     /// Set source reliability.
-    pub fn set_reliability(&self, source_id: &SourceId, reliability: SourceReliability) -> Result<Source> {
-        let mut source = self.get(source_id)?.ok_or_else(|| Error::not_found(format!("source not found: {}", source_id)))?;
+    pub fn set_reliability(
+        &self,
+        source_id: &SourceId,
+        reliability: SourceReliability,
+    ) -> Result<Source> {
+        let mut source = self
+            .get(source_id)?
+            .ok_or_else(|| Error::not_found(format!("source not found: {}", source_id)))?;
         source.reliability = reliability;
         source.updated_at = Timestamp::now();
         self.update(source)
@@ -328,9 +344,13 @@ fn attribute_value_to_json(value: &AttributeValue) -> Value {
     match value {
         AttributeValue::String(s) => Value::String(s.clone()),
         AttributeValue::Integer(i) => Value::Number((*i).into()),
-        AttributeValue::Float(f) => Value::Number(serde_json::Number::from_f64(*f).unwrap_or(serde_json::Number::from(0))),
+        AttributeValue::Float(f) => {
+            Value::Number(serde_json::Number::from_f64(*f).unwrap_or(serde_json::Number::from(0)))
+        }
         AttributeValue::Boolean(b) => Value::Bool(*b),
-        AttributeValue::Array(arr) => Value::Array(arr.iter().map(attribute_value_to_json).collect()),
+        AttributeValue::Array(arr) => {
+            Value::Array(arr.iter().map(attribute_value_to_json).collect())
+        }
         AttributeValue::Object(obj) => {
             let mut map = serde_json::Map::new();
             for (k, v) in obj {
@@ -358,17 +378,26 @@ fn row_to_source(row: &rusqlite::Row) -> Result<Source> {
     let attributes_json: String = row.get(10)?;
 
     let id = SourceId::from_str(&id_str).map_err(|e| Error::validation(e.to_string()))?;
-    let source_type = SourceType::from_str(&source_type_str).map_err(|e| Error::validation(e.to_string()))?;
+    let source_type =
+        SourceType::from_str(&source_type_str).map_err(|e| Error::validation(e.to_string()))?;
     let reliability = match reliability_str.to_lowercase().as_str() {
         "high" => SourceReliability::High,
         "medium" => SourceReliability::Medium,
         "unknown" => SourceReliability::Unknown,
         "low" => SourceReliability::Low,
-        _ => return Err(Error::validation(format!("invalid source reliability: {}", reliability_str))),
+        _ => {
+            return Err(Error::validation(format!(
+                "invalid source reliability: {}",
+                reliability_str
+            )));
+        }
     };
-    let created_at = Timestamp::from_rfc3339(&created_at_str).map_err(|e| Error::validation(e.to_string()))?;
-    let updated_at = Timestamp::from_rfc3339(&updated_at_str).map_err(|e| Error::validation(e.to_string()))?;
-    let schema_version = SchemaVersion::parse(&schema_version_str).map_err(|e| Error::validation(e.to_string()))?;
+    let created_at =
+        Timestamp::from_rfc3339(&created_at_str).map_err(|e| Error::validation(e.to_string()))?;
+    let updated_at =
+        Timestamp::from_rfc3339(&updated_at_str).map_err(|e| Error::validation(e.to_string()))?;
+    let schema_version =
+        SchemaVersion::parse(&schema_version_str).map_err(|e| Error::validation(e.to_string()))?;
 
     let url = if let Some(s) = url_str {
         Some(Url::parse(&s).map_err(|e| Error::validation(e.to_string()))?)
@@ -376,8 +405,8 @@ fn row_to_source(row: &rusqlite::Row) -> Result<Source> {
         None
     };
 
-    let attributes_map: serde_json::Value = serde_json::from_str(&attributes_json)
-        .map_err(|e| Error::validation(e.to_string()))?;
+    let attributes_map: serde_json::Value =
+        serde_json::from_str(&attributes_json).map_err(|e| Error::validation(e.to_string()))?;
 
     let mut attributes = IndexMap::new();
     if let Value::Object(obj) = attributes_map {
@@ -418,7 +447,8 @@ fn json_to_attribute_value(value: &Value) -> Option<AttributeValue> {
         }
         Value::Bool(b) => Some(AttributeValue::Boolean(*b)),
         Value::Array(arr) => {
-            let values: Vec<AttributeValue> = arr.iter().filter_map(json_to_attribute_value).collect();
+            let values: Vec<AttributeValue> =
+                arr.iter().filter_map(json_to_attribute_value).collect();
             Some(AttributeValue::Array(values))
         }
         Value::Object(obj) => {
@@ -437,9 +467,9 @@ fn json_to_attribute_value(value: &Value) -> Option<AttributeValue> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::repositories::RepositoryAccess;
     use crate::config::StoreConfig;
     use crate::database::Database;
+    use crate::repositories::RepositoryAccess;
     use mcore::intelligence::attribute::AttributeValue;
     use mcore::provenance::source::{Source, SourceReliability, SourceType};
     use mcore::types::identifiers::SourceId;
@@ -452,9 +482,7 @@ mod tests {
         let db_path = temp_dir.path().join("test.db");
         let evidence_path = temp_dir.path().join("evidence");
 
-        let config = StoreConfig::new()
-            .database_path(&db_path)
-            .evidence_path(&evidence_path);
+        let config = StoreConfig::new().database_path(&db_path).evidence_path(&evidence_path);
 
         Database::open(config).unwrap()
     }
@@ -559,10 +587,12 @@ mod tests {
                 .unwrap()
                 .build()
                 .unwrap();
-        repo.create(source.clone()).unwrap();
+            repo.create(source.clone()).unwrap();
         }
 
-        let result = repo.list(SourceFilter::default(), Pagination::new(0, 10), None, SortOrder::Desc).unwrap();
+        let result = repo
+            .list(SourceFilter::default(), Pagination::new(0, 10), None, SortOrder::Desc)
+            .unwrap();
         assert_eq!(result.items.len(), 5);
     }
 
@@ -580,11 +610,8 @@ mod tests {
             .unwrap();
         repo.create(web_source).unwrap();
 
-        let doc_source = Source::builder()
-            .source_type(SourceType::Document)
-            .name("Doc Source")
-            .build()
-            .unwrap();
+        let doc_source =
+            Source::builder().source_type(SourceType::Document).name("Doc Source").build().unwrap();
         repo.create(doc_source).unwrap();
 
         let web_result = repo.by_type(SourceType::Web, Pagination::new(0, 10)).unwrap();

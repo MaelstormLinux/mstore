@@ -51,11 +51,7 @@ impl EvidenceManager {
 
         // Determine original filename
         let filename = original_filename.unwrap_or_else(|| {
-            source_path
-                .file_name()
-                .and_then(|n| n.to_str())
-                .unwrap_or("unknown")
-                .to_string()
+            source_path.file_name().and_then(|n| n.to_str()).unwrap_or("unknown").to_string()
         });
 
         // Store the file
@@ -161,8 +157,8 @@ mod tests {
     use mcore::evidence::integrity::{HashAlgorithm, IntegrityHash};
     use mcore::evidence::reference::EvidenceType;
     use mcore::types::identifiers::{EvidenceId, InvestigationId, SourceId};
-    use tempfile::TempDir;
     use std::io::Write;
+    use tempfile::TempDir;
 
     fn setup_manager() -> (EvidenceManager, TempDir) {
         let temp_dir = TempDir::new().unwrap();
@@ -184,15 +180,17 @@ mod tests {
         temp_file.write_all(b"Test evidence content").unwrap();
         temp_file.flush().unwrap();
 
-        let evidence = manager.import_file(
-            temp_file.path(),
-            &inv_id,
-            EvidenceType::File,
-            source_id,
-            Some("test.txt".to_string()),
-            Some("text/plain".to_string()),
-            Some("Test description".to_string()),
-        ).unwrap();
+        let evidence = manager
+            .import_file(
+                temp_file.path(),
+                &inv_id,
+                EvidenceType::File,
+                source_id,
+                Some("test.txt".to_string()),
+                Some("text/plain".to_string()),
+                Some("Test description".to_string()),
+            )
+            .unwrap();
 
         assert_eq!(evidence.original_filename(), "test.txt");
         assert_eq!(evidence.size_bytes(), 21);
@@ -207,15 +205,17 @@ mod tests {
         let source_id = SourceId::new();
 
         let data = b"Binary evidence data";
-        let evidence = manager.import_bytes(
-            data,
-            &inv_id,
-            EvidenceType::File,
-            source_id,
-            "binary.dat".to_string(),
-            Some("application/octet-stream".to_string()),
-            None,
-        ).unwrap();
+        let evidence = manager
+            .import_bytes(
+                data,
+                &inv_id,
+                EvidenceType::File,
+                source_id,
+                "binary.dat".to_string(),
+                Some("application/octet-stream".to_string()),
+                None,
+            )
+            .unwrap();
 
         assert_eq!(evidence.original_filename(), "binary.dat");
         assert_eq!(evidence.size_bytes(), data.len() as u64);
@@ -229,15 +229,17 @@ mod tests {
         let source_id = SourceId::new();
 
         let data = b"Verify this content";
-        let evidence = manager.import_bytes(
-            data,
-            &inv_id,
-            EvidenceType::File,
-            source_id,
-            "verify.txt".to_string(),
-            None,
-            None,
-        ).unwrap();
+        let evidence = manager
+            .import_bytes(
+                data,
+                &inv_id,
+                EvidenceType::File,
+                source_id,
+                "verify.txt".to_string(),
+                None,
+                None,
+            )
+            .unwrap();
 
         let verified = manager.verify(&evidence).unwrap();
         assert!(verified);
@@ -250,15 +252,17 @@ mod tests {
         let source_id = SourceId::new();
 
         let data = b"Read this content";
-        let evidence = manager.import_bytes(
-            data,
-            &inv_id,
-            EvidenceType::File,
-            source_id,
-            "read.txt".to_string(),
-            None,
-            None,
-        ).unwrap();
+        let evidence = manager
+            .import_bytes(
+                data,
+                &inv_id,
+                EvidenceType::File,
+                source_id,
+                "read.txt".to_string(),
+                None,
+                None,
+            )
+            .unwrap();
 
         let read_data = manager.read_evidence(&evidence).unwrap();
         assert_eq!(read_data, data);
@@ -271,15 +275,17 @@ mod tests {
         let source_id = SourceId::new();
 
         let data = b"Metadata test";
-        let evidence = manager.import_bytes(
-            data,
-            &inv_id,
-            EvidenceType::File,
-            source_id,
-            "meta.txt".to_string(),
-            Some("text/plain".to_string()),
-            None,
-        ).unwrap();
+        let evidence = manager
+            .import_bytes(
+                data,
+                &inv_id,
+                EvidenceType::File,
+                source_id,
+                "meta.txt".to_string(),
+                Some("text/plain".to_string()),
+                None,
+            )
+            .unwrap();
 
         let metadata = manager.metadata(&evidence).unwrap();
         assert_eq!(metadata.size_bytes, data.len() as u64);
@@ -293,15 +299,17 @@ mod tests {
         let source_id = SourceId::new();
 
         let data = b"Delete me";
-        let evidence = manager.import_bytes(
-            data,
-            &inv_id,
-            EvidenceType::File,
-            source_id,
-            "delete.txt".to_string(),
-            None,
-            None,
-        ).unwrap();
+        let evidence = manager
+            .import_bytes(
+                data,
+                &inv_id,
+                EvidenceType::File,
+                source_id,
+                "delete.txt".to_string(),
+                None,
+                None,
+            )
+            .unwrap();
 
         assert!(manager.file_exists(&evidence));
         manager.delete_file(&evidence).unwrap();
@@ -316,25 +324,29 @@ mod tests {
 
         let data = b"Duplicate content";
 
-        let evidence1 = manager.import_bytes(
-            data,
-            &inv_id,
-            EvidenceType::File,
-            source_id,
-            "dup1.txt".to_string(),
-            None,
-            None,
-        ).unwrap();
+        let evidence1 = manager
+            .import_bytes(
+                data,
+                &inv_id,
+                EvidenceType::File,
+                source_id,
+                "dup1.txt".to_string(),
+                None,
+                None,
+            )
+            .unwrap();
 
-        let evidence2 = manager.import_bytes(
-            data,
-            &inv_id,
-            EvidenceType::File,
-            source_id,
-            "dup2.txt".to_string(),
-            None,
-            None,
-        ).unwrap();
+        let evidence2 = manager
+            .import_bytes(
+                data,
+                &inv_id,
+                EvidenceType::File,
+                source_id,
+                "dup2.txt".to_string(),
+                None,
+                None,
+            )
+            .unwrap();
 
         // Same content should have same hash
         assert_eq!(evidence1.integrity_hash(), evidence2.integrity_hash());

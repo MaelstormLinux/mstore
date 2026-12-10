@@ -1,11 +1,11 @@
 //! Validation utilities for mstore.
 
 use crate::error::{Error, Result};
+use mcore::evidence::reference::EvidenceType;
 use mcore::intelligence::entity::EntityType;
 use mcore::intelligence::observation::ObservationType;
 use mcore::intelligence::relationship::RelationshipType;
 use mcore::provenance::source::SourceType;
-use mcore::evidence::reference::EvidenceType;
 use mcore::types::timestamps::Timestamp;
 use std::str::FromStr;
 
@@ -144,7 +144,10 @@ pub fn validate_length(s: &str, min: usize, max: usize, field_name: &str) -> Res
 }
 
 /// Validate a positive number.
-pub fn validate_positive<T: std::cmp::PartialOrd + Default + Copy>(value: T, field_name: &str) -> Result<T>
+pub fn validate_positive<T: std::cmp::PartialOrd + Default + Copy>(
+    value: T,
+    field_name: &str,
+) -> Result<T>
 where
     T: std::fmt::Display,
 {
@@ -155,7 +158,12 @@ where
 }
 
 /// Validate a number in range.
-pub fn validate_range<T: std::cmp::PartialOrd + Copy + std::fmt::Display>(value: T, min: T, max: T, field_name: &str) -> Result<T> {
+pub fn validate_range<T: std::cmp::PartialOrd + Copy + std::fmt::Display>(
+    value: T,
+    min: T,
+    max: T,
+    field_name: &str,
+) -> Result<T> {
     if value < min || value > max {
         return Err(Error::validation(format!(
             "{} must be between {} and {}",
@@ -195,11 +203,7 @@ impl ValidationBuilder {
 
     /// Build and return result.
     pub fn build(self) -> Result<()> {
-        if self.errors.is_empty() {
-            Ok(())
-        } else {
-            Err(Error::validation(self.errors.join("; ")))
-        }
+        if self.errors.is_empty() { Ok(()) } else { Err(Error::validation(self.errors.join("; "))) }
     }
 
     /// Get all errors.
@@ -256,7 +260,8 @@ mod tests {
 
     #[test]
     fn test_validate_timestamp_range() {
-        let (start, end) = validate_timestamp_range("2024-01-01T00:00:00Z", "2024-12-31T23:59:59Z").unwrap();
+        let (start, end) =
+            validate_timestamp_range("2024-01-01T00:00:00Z", "2024-12-31T23:59:59Z").unwrap();
         assert!(start < end);
 
         let result = validate_timestamp_range("2024-12-31T23:59:59Z", "2024-01-01T00:00:00Z");

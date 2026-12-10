@@ -2,14 +2,16 @@
 
 use crate::database::Database;
 use crate::error::{Error, Result};
-use crate::repositories::investigations::{Pagination, PaginatedResult, SortOrder};
+use crate::repositories::investigations::{PaginatedResult, Pagination, SortOrder};
+use indexmap::IndexMap;
 use mcore::intelligence::attribute::{Attribute, AttributeValue};
 use mcore::intelligence::relationship::{Relationship, RelationshipType};
-use mcore::types::identifiers::{EntityId, InvestigationId, ObservationId, RelationshipId, SourceId};
+use mcore::types::identifiers::{
+    EntityId, InvestigationId, ObservationId, RelationshipId, SourceId,
+};
 use mcore::types::timestamps::Timestamp;
 use mcore::types::version::SchemaVersion;
-use indexmap::IndexMap;
-use rusqlite::{params, OptionalExtension};
+use rusqlite::{OptionalExtension, params};
 use serde_json::Value;
 use std::str::FromStr;
 
@@ -110,7 +112,11 @@ impl<'a> RelationshipRepository<'a> {
     }
 
     /// Create a relationship in an investigation.
-    pub fn create_in_investigation(&self, investigation_id: &InvestigationId, relationship: Relationship) -> Result<Relationship> {
+    pub fn create_in_investigation(
+        &self,
+        investigation_id: &InvestigationId,
+        relationship: Relationship,
+    ) -> Result<Relationship> {
         self.db.with_connection(|conn| {
             let observation_ids_json = serde_json::to_string(&relationship.observation_ids)?;
             let source_ids_json = serde_json::to_string(&relationship.source_ids)?;
@@ -157,10 +163,7 @@ impl<'a> RelationshipRepository<'a> {
 
     /// Update a relationship.
     pub fn update(&self, relationship: Relationship) -> Result<Relationship> {
-        let updated = Relationship {
-            updated_at: Timestamp::now(),
-            ..relationship
-        };
+        let updated = Relationship { updated_at: Timestamp::now(), ..relationship };
 
         self.db.with_connection(|conn| {
             let observation_ids_json = serde_json::to_string(&updated.observation_ids)?;
@@ -197,7 +200,8 @@ impl<'a> RelationshipRepository<'a> {
     /// Delete a relationship.
     pub fn delete(&self, id: &RelationshipId) -> Result<()> {
         self.db.with_connection(|conn| {
-            let rows = conn.execute("DELETE FROM relationships WHERE id = ?", params![id.to_string()])?;
+            let rows =
+                conn.execute("DELETE FROM relationships WHERE id = ?", params![id.to_string()])?;
             if rows == 0 {
                 return Err(Error::not_found(format!("relationship not found: {}", id)));
             }
@@ -206,7 +210,13 @@ impl<'a> RelationshipRepository<'a> {
     }
 
     /// List relationships with pagination and filtering.
-    pub fn list(&self, filter: RelationshipFilter, pagination: Pagination, sort_by: Option<&str>, sort_order: SortOrder) -> Result<PaginatedResult<Relationship>> {
+    pub fn list(
+        &self,
+        filter: RelationshipFilter,
+        pagination: Pagination,
+        sort_by: Option<&str>,
+        sort_order: SortOrder,
+    ) -> Result<PaginatedResult<Relationship>> {
         self.db.with_connection(|conn| {
             let mut where_clauses = Vec::new();
             let mut params: Vec<Box<dyn rusqlite::ToSql>> = Vec::new();
@@ -296,7 +306,11 @@ impl<'a> RelationshipRepository<'a> {
     }
 
     /// Get relationships by investigation.
-    pub fn by_investigation(&self, investigation_id: &InvestigationId, pagination: Pagination) -> Result<PaginatedResult<Relationship>> {
+    pub fn by_investigation(
+        &self,
+        investigation_id: &InvestigationId,
+        pagination: Pagination,
+    ) -> Result<PaginatedResult<Relationship>> {
         self.list(
             RelationshipFilter::default().investigation_id(*investigation_id),
             pagination,
@@ -306,7 +320,11 @@ impl<'a> RelationshipRepository<'a> {
     }
 
     /// Get relationships by source entity.
-    pub fn by_source_entity(&self, source_entity_id: &EntityId, pagination: Pagination) -> Result<PaginatedResult<Relationship>> {
+    pub fn by_source_entity(
+        &self,
+        source_entity_id: &EntityId,
+        pagination: Pagination,
+    ) -> Result<PaginatedResult<Relationship>> {
         self.list(
             RelationshipFilter::default().source_entity_id(*source_entity_id),
             pagination,
@@ -316,7 +334,11 @@ impl<'a> RelationshipRepository<'a> {
     }
 
     /// Get relationships by target entity.
-    pub fn by_target_entity(&self, target_entity_id: &EntityId, pagination: Pagination) -> Result<PaginatedResult<Relationship>> {
+    pub fn by_target_entity(
+        &self,
+        target_entity_id: &EntityId,
+        pagination: Pagination,
+    ) -> Result<PaginatedResult<Relationship>> {
         self.list(
             RelationshipFilter::default().target_entity_id(*target_entity_id),
             pagination,
@@ -326,7 +348,12 @@ impl<'a> RelationshipRepository<'a> {
     }
 
     /// Get relationships between two entities.
-    pub fn between_entities(&self, source_id: &EntityId, target_id: &EntityId, pagination: Pagination) -> Result<PaginatedResult<Relationship>> {
+    pub fn between_entities(
+        &self,
+        source_id: &EntityId,
+        target_id: &EntityId,
+        pagination: Pagination,
+    ) -> Result<PaginatedResult<Relationship>> {
         self.db.with_connection(|conn| {
             let mut stmt = conn.prepare(
                 "SELECT id, investigation_id, relationship_type, source_entity_id, target_entity_id, description, observation_ids, source_ids, created_at, updated_at, schema_version, custom_type, attributes
@@ -388,7 +415,10 @@ impl<'a> RelationshipRepository<'a> {
 
             let count_sql = format!("SELECT COUNT(*) FROM relationships {}", where_clause);
             let mut stmt = conn.prepare(&count_sql)?;
-            let total: usize = stmt.query_row(params.iter().map(|p| p.as_ref()).collect::<Vec<_>>().as_slice(), |row| row.get::<_, i64>(0).map(|v| v as usize))?;
+            let total: usize = stmt.query_row(
+                params.iter().map(|p| p.as_ref()).collect::<Vec<_>>().as_slice(),
+                |row| row.get::<_, i64>(0).map(|v| v as usize),
+            )?;
             Ok(total)
         })
     }
@@ -406,8 +436,14 @@ impl<'a> RelationshipRepository<'a> {
     }
 
     /// Add an observation ID to a relationship.
-    pub fn add_observation(&self, relationship_id: &RelationshipId, observation_id: ObservationId) -> Result<Relationship> {
-        let mut rel = self.get(relationship_id)?.ok_or_else(|| Error::not_found(format!("relationship not found: {}", relationship_id)))?;
+    pub fn add_observation(
+        &self,
+        relationship_id: &RelationshipId,
+        observation_id: ObservationId,
+    ) -> Result<Relationship> {
+        let mut rel = self.get(relationship_id)?.ok_or_else(|| {
+            Error::not_found(format!("relationship not found: {}", relationship_id))
+        })?;
 
         if !rel.observation_ids.contains(&observation_id) {
             rel.observation_ids.push(observation_id);
@@ -419,8 +455,14 @@ impl<'a> RelationshipRepository<'a> {
     }
 
     /// Add a source ID to a relationship.
-    pub fn add_source(&self, relationship_id: &RelationshipId, source_id: SourceId) -> Result<Relationship> {
-        let mut rel = self.get(relationship_id)?.ok_or_else(|| Error::not_found(format!("relationship not found: {}", relationship_id)))?;
+    pub fn add_source(
+        &self,
+        relationship_id: &RelationshipId,
+        source_id: SourceId,
+    ) -> Result<Relationship> {
+        let mut rel = self.get(relationship_id)?.ok_or_else(|| {
+            Error::not_found(format!("relationship not found: {}", relationship_id))
+        })?;
 
         if !rel.source_ids.contains(&source_id) {
             rel.source_ids.push(source_id);
@@ -446,9 +488,13 @@ fn attribute_value_to_json(value: &AttributeValue) -> Value {
     match value {
         AttributeValue::String(s) => Value::String(s.clone()),
         AttributeValue::Integer(i) => Value::Number((*i).into()),
-        AttributeValue::Float(f) => Value::Number(serde_json::Number::from_f64(*f).unwrap_or(serde_json::Number::from(0))),
+        AttributeValue::Float(f) => {
+            Value::Number(serde_json::Number::from_f64(*f).unwrap_or(serde_json::Number::from(0)))
+        }
         AttributeValue::Boolean(b) => Value::Bool(*b),
-        AttributeValue::Array(arr) => Value::Array(arr.iter().map(attribute_value_to_json).collect()),
+        AttributeValue::Array(arr) => {
+            Value::Array(arr.iter().map(attribute_value_to_json).collect())
+        }
         AttributeValue::Object(obj) => {
             let mut map = serde_json::Map::new();
             for (k, v) in obj {
@@ -478,13 +524,20 @@ fn row_to_relationship(row: &rusqlite::Row) -> Result<Relationship> {
     let attributes_json: String = row.get(12)?;
 
     let id = RelationshipId::from_str(&id_str).map_err(|e| Error::validation(e.to_string()))?;
-    let investigation_id = InvestigationId::from_str(&investigation_id_str).map_err(|e| Error::validation(e.to_string()))?;
-    let relationship_type = RelationshipType::from_str(&relationship_type_str).map_err(|e| Error::validation(e.to_string()))?;
-    let source_entity_id = EntityId::from_str(&source_entity_id_str).map_err(|e| Error::validation(e.to_string()))?;
-    let target_entity_id = EntityId::from_str(&target_entity_id_str).map_err(|e| Error::validation(e.to_string()))?;
-    let created_at = Timestamp::from_rfc3339(&created_at_str).map_err(|e| Error::validation(e.to_string()))?;
-    let updated_at = Timestamp::from_rfc3339(&updated_at_str).map_err(|e| Error::validation(e.to_string()))?;
-    let schema_version = SchemaVersion::parse(&schema_version_str).map_err(|e| Error::validation(e.to_string()))?;
+    let investigation_id = InvestigationId::from_str(&investigation_id_str)
+        .map_err(|e| Error::validation(e.to_string()))?;
+    let relationship_type = RelationshipType::from_str(&relationship_type_str)
+        .map_err(|e| Error::validation(e.to_string()))?;
+    let source_entity_id =
+        EntityId::from_str(&source_entity_id_str).map_err(|e| Error::validation(e.to_string()))?;
+    let target_entity_id =
+        EntityId::from_str(&target_entity_id_str).map_err(|e| Error::validation(e.to_string()))?;
+    let created_at =
+        Timestamp::from_rfc3339(&created_at_str).map_err(|e| Error::validation(e.to_string()))?;
+    let updated_at =
+        Timestamp::from_rfc3339(&updated_at_str).map_err(|e| Error::validation(e.to_string()))?;
+    let schema_version =
+        SchemaVersion::parse(&schema_version_str).map_err(|e| Error::validation(e.to_string()))?;
 
     let observation_ids: Vec<ObservationId> = {
         let strings: Vec<String> = serde_json::from_str(&observation_ids_json)
@@ -496,16 +549,16 @@ fn row_to_relationship(row: &rusqlite::Row) -> Result<Relationship> {
     };
 
     let source_ids: Vec<SourceId> = {
-        let strings: Vec<String> = serde_json::from_str(&source_ids_json)
-            .map_err(|e| Error::validation(e.to_string()))?;
+        let strings: Vec<String> =
+            serde_json::from_str(&source_ids_json).map_err(|e| Error::validation(e.to_string()))?;
         strings
             .into_iter()
             .map(|s| SourceId::from_str(&s).map_err(|e| Error::validation(e.to_string())))
             .collect::<Result<Vec<_>>>()?
     };
 
-    let attributes_map: serde_json::Value = serde_json::from_str(&attributes_json)
-        .map_err(|e| Error::validation(e.to_string()))?;
+    let attributes_map: serde_json::Value =
+        serde_json::from_str(&attributes_json).map_err(|e| Error::validation(e.to_string()))?;
 
     let mut attributes = IndexMap::new();
     if let Value::Object(obj) = attributes_map {
@@ -547,7 +600,8 @@ fn json_to_attribute_value(value: &Value) -> Option<AttributeValue> {
         }
         Value::Bool(b) => Some(AttributeValue::Boolean(*b)),
         Value::Array(arr) => {
-            let values: Vec<AttributeValue> = arr.iter().filter_map(json_to_attribute_value).collect();
+            let values: Vec<AttributeValue> =
+                arr.iter().filter_map(json_to_attribute_value).collect();
             Some(AttributeValue::Array(values))
         }
         Value::Object(obj) => {
@@ -566,12 +620,14 @@ fn json_to_attribute_value(value: &Value) -> Option<AttributeValue> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::repositories::RepositoryAccess;
     use crate::config::StoreConfig;
     use crate::database::Database;
+    use crate::repositories::RepositoryAccess;
     use mcore::intelligence::attribute::AttributeValue;
     use mcore::intelligence::relationship::{Relationship, RelationshipType};
-    use mcore::types::identifiers::{EntityId, InvestigationId, ObservationId, RelationshipId, SourceId};
+    use mcore::types::identifiers::{
+        EntityId, InvestigationId, ObservationId, RelationshipId, SourceId,
+    };
     use tempfile::TempDir;
 
     fn setup_db() -> Database {
@@ -579,9 +635,7 @@ mod tests {
         let db_path = temp_dir.path().join("test.db");
         let evidence_path = temp_dir.path().join("evidence");
 
-        let config = StoreConfig::new()
-            .database_path(&db_path)
-            .evidence_path(&evidence_path);
+        let config = StoreConfig::new().database_path(&db_path).evidence_path(&evidence_path);
 
         Database::open(config).unwrap()
     }
@@ -762,7 +816,8 @@ mod tests {
             repo.create_in_investigation(&inv_id, relationship).unwrap();
         }
 
-        let result = repo.between_entities(&source_entity, &target_entity, Pagination::new(0, 10)).unwrap();
+        let result =
+            repo.between_entities(&source_entity, &target_entity, Pagination::new(0, 10)).unwrap();
         assert_eq!(result.items.len(), 3);
     }
 

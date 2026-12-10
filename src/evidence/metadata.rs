@@ -49,23 +49,26 @@ impl EvidenceMetadata {
 
         // MIME type detection (basic)
         let mime_type = evidence.media_type.clone().or_else(|| {
-            extension.as_ref().and_then(|ext| match ext.to_lowercase().as_str() {
-                "txt" => Some("text/plain"),
-                "pdf" => Some("application/pdf"),
-                "png" => Some("image/png"),
-                "jpg" | "jpeg" => Some("image/jpeg"),
-                "gif" => Some("image/gif"),
-                "html" | "htm" => Some("text/html"),
-                "json" => Some("application/json"),
-                "xml" => Some("application/xml"),
-                "csv" => Some("text/csv"),
-                "zip" => Some("application/zip"),
-                "tar" => Some("application/x-tar"),
-                "gz" => Some("application/gzip"),
-                "pcap" | "pcapng" => Some("application/vnd.tcpdump.pcap"),
-                "log" => Some("text/plain"),
-                _ => None,
-            }).map(|s| s.to_string())
+            extension
+                .as_ref()
+                .and_then(|ext| match ext.to_lowercase().as_str() {
+                    "txt" => Some("text/plain"),
+                    "pdf" => Some("application/pdf"),
+                    "png" => Some("image/png"),
+                    "jpg" | "jpeg" => Some("image/jpeg"),
+                    "gif" => Some("image/gif"),
+                    "html" | "htm" => Some("text/html"),
+                    "json" => Some("application/json"),
+                    "xml" => Some("application/xml"),
+                    "csv" => Some("text/csv"),
+                    "zip" => Some("application/zip"),
+                    "tar" => Some("application/x-tar"),
+                    "gz" => Some("application/gzip"),
+                    "pcap" | "pcapng" => Some("application/vnd.tcpdump.pcap"),
+                    "log" => Some("text/plain"),
+                    _ => None,
+                })
+                .map(|s| s.to_string())
         });
 
         Ok(Self {
@@ -140,8 +143,10 @@ impl EvidenceCollectionMetadata {
             let max = dates.iter().max().cloned();
             min.zip(max).map(|(min, max)| {
                 // Convert Timestamp to SystemTime (approximate)
-                let min_sys = SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(min.as_unix() as u64);
-                let max_sys = SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(max.as_unix() as u64);
+                let min_sys =
+                    SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(min.as_unix() as u64);
+                let max_sys =
+                    SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(max.as_unix() as u64);
                 (min_sys, max_sys)
             })
         } else {
@@ -216,14 +221,7 @@ pub enum VerificationStatus {
 impl EvidenceVerificationReport {
     /// Create a new empty report.
     pub fn new() -> Self {
-        Self {
-            total_checked: 0,
-            passed: 0,
-            failed: 0,
-            missing: 0,
-            errors: 0,
-            details: Vec::new(),
-        }
+        Self { total_checked: 0, passed: 0, failed: 0, missing: 0, errors: 0, details: Vec::new() }
     }
 
     /// Add a verification result.
@@ -266,8 +264,8 @@ mod tests {
     use mcore::evidence::reference::{EvidenceBuilder, EvidenceType};
     use mcore::types::identifiers::{EvidenceId, SourceId};
     use mcore::types::timestamps::Timestamp;
-    use tempfile::TempDir;
     use std::io::Write;
+    use tempfile::TempDir;
 
     #[test]
     fn test_evidence_metadata() {

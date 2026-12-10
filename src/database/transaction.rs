@@ -90,9 +90,7 @@ mod tests {
         let db_path = temp_dir.path().join("test.db");
         let evidence_path = temp_dir.path().join("evidence");
 
-        let config = StoreConfig::new()
-            .database_path(&db_path)
-            .evidence_path(&evidence_path);
+        let config = StoreConfig::new().database_path(&db_path).evidence_path(&evidence_path);
 
         let db = DatabaseConnection::open(config).unwrap();
 
@@ -112,9 +110,7 @@ mod tests {
         let db_path = temp_dir.path().join("test.db");
         let evidence_path = temp_dir.path().join("evidence");
 
-        let config = StoreConfig::new()
-            .database_path(&db_path)
-            .evidence_path(&evidence_path);
+        let config = StoreConfig::new().database_path(&db_path).evidence_path(&evidence_path);
 
         let db = DatabaseConnection::open(config).unwrap();
 
@@ -128,10 +124,16 @@ mod tests {
         assert!(result.is_err());
 
         // Verify rollback worked
-        let count: i64 = db.read_transaction(|tx| {
-            tx.query_row("SELECT COUNT(*) FROM investigations WHERE id = ?", ["tx-test-2"], |row| row.get(0))
+        let count: i64 = db
+            .read_transaction(|tx| {
+                tx.query_row(
+                    "SELECT COUNT(*) FROM investigations WHERE id = ?",
+                    ["tx-test-2"],
+                    |row| row.get(0),
+                )
                 .map_err(Error::from)
-        }).unwrap();
+            })
+            .unwrap();
         assert_eq!(count, 0);
     }
 
@@ -141,16 +143,16 @@ mod tests {
         let db_path = temp_dir.path().join("test.db");
         let evidence_path = temp_dir.path().join("evidence");
 
-        let config = StoreConfig::new()
-            .database_path(&db_path)
-            .evidence_path(&evidence_path);
+        let config = StoreConfig::new().database_path(&db_path).evidence_path(&evidence_path);
 
         let db = DatabaseConnection::open(config).unwrap();
 
-        let count: i64 = db.read_transaction(|tx| {
-            tx.query_row("SELECT COUNT(*) FROM investigations", [], |row| row.get(0))
-                .map_err(Error::from)
-        }).unwrap();
+        let count: i64 = db
+            .read_transaction(|tx| {
+                tx.query_row("SELECT COUNT(*) FROM investigations", [], |row| row.get(0))
+                    .map_err(Error::from)
+            })
+            .unwrap();
         assert_eq!(count, 0);
     }
 
@@ -160,14 +162,24 @@ mod tests {
         let db_path = temp_dir.path().join("test.db");
         let evidence_path = temp_dir.path().join("evidence");
 
-        let config = StoreConfig::new()
-            .database_path(&db_path)
-            .evidence_path(&evidence_path);
+        let config = StoreConfig::new().database_path(&db_path).evidence_path(&evidence_path);
 
         let db = DatabaseConnection::open(config).unwrap();
 
         db.transaction(|tx| {
-            let mut inserter = BatchInserter::new(tx, "sources", vec!["id", "source_type", "name", "reliability", "created_at", "updated_at", "schema_version"]);
+            let mut inserter = BatchInserter::new(
+                tx,
+                "sources",
+                vec![
+                    "id",
+                    "source_type",
+                    "name",
+                    "reliability",
+                    "created_at",
+                    "updated_at",
+                    "schema_version",
+                ],
+            );
 
             for i in 0..10 {
                 let id = format!("src-test-{}", i);
@@ -183,13 +195,18 @@ mod tests {
             }
 
             inserter.finish()
-        }).unwrap();
+        })
+        .unwrap();
 
         // Verify all inserted
-        let count: i64 = db.read_transaction(|tx| {
-            tx.query_row("SELECT COUNT(*) FROM sources WHERE id LIKE 'src-test-%'", [], |row| row.get(0))
+        let count: i64 = db
+            .read_transaction(|tx| {
+                tx.query_row("SELECT COUNT(*) FROM sources WHERE id LIKE 'src-test-%'", [], |row| {
+                    row.get(0)
+                })
                 .map_err(Error::from)
-        }).unwrap();
+            })
+            .unwrap();
         assert_eq!(count, 10);
     }
 }
