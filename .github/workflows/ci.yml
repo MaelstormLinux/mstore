@@ -332,6 +332,8 @@ jobs:
     needs: [check, test, docs, audit, deny, msrv]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     container:
       image: archlinux/archlinux:latest
       options: --user root
@@ -388,7 +390,9 @@ jobs:
       - name: Upload release assets
         uses: softprops/action-gh-release@v1
         with:
-          files: dist/*.tar.gz, dist/*.zip
+          files: |
+            ./mstore/dist/*.tar.gz
+            ./mstore/dist/*.zip
           generate_release_notes: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
