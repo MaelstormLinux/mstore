@@ -4,7 +4,7 @@ use crate::database::Database;
 use crate::error::{Error, Result};
 use crate::repositories::investigations::{PaginatedResult, Pagination, SortOrder};
 use indexmap::IndexMap;
-    use mcore::evidence::integrity::{HashAlgorithm, IntegrityHash};
+use mcore::evidence::integrity::{HashAlgorithm, IntegrityHash};
 use mcore::evidence::reference::{EvidenceBuilder, EvidenceReference, EvidenceType};
 use mcore::intelligence::attribute::{Attribute, AttributeValue};
 use mcore::provenance::source::{Source, SourceType};
@@ -590,13 +590,13 @@ fn json_to_attribute_value(value: &Value) -> Option<AttributeValue> {
     }
 }
 
-    #[cfg(test)]
+#[cfg(test)]
 mod tests {
     use super::*;
-    use crate::config::{StoreConfig, EvidenceConfig};
+    use crate::config::{EvidenceConfig, StoreConfig};
     use crate::database::Database;
     use crate::evidence::EvidenceManager;
-    use crate::repositories::{investigations::Investigation, RepositoryAccess};
+    use crate::repositories::{RepositoryAccess, investigations::Investigation};
     use mcore::evidence::integrity::{HashAlgorithm, IntegrityHash};
     use mcore::evidence::reference::{EvidenceBuilder, EvidenceType};
     use mcore::intelligence::attribute::AttributeValue;
@@ -619,11 +619,7 @@ mod tests {
         let inv_id = InvestigationId::new();
         let source_id = SourceId::new();
 
-        let inv = Investigation::builder()
-            .id(inv_id)
-            .name("Test Investigation")
-            .build()
-            .unwrap();
+        let inv = Investigation::builder().id(inv_id).name("Test Investigation").build().unwrap();
         db.investigations().create(inv).unwrap();
 
         let source = Source::builder()

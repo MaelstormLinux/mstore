@@ -11,13 +11,13 @@ use crate::repositories::{
     RepositoryAccess,
     investigations::{PaginatedResult, Pagination, SortOrder},
 };
+use hex;
 use mcore::types::identifiers::InvestigationId;
 use std::fs;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
 use walkdir::WalkDir;
-use hex;
 
 /// Backup manifest containing metadata about the backup.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -197,7 +197,8 @@ impl BackupManager {
                                     Ok(None) => values.push("NULL".to_string()),
                                     Err(_) => {
                                         // Try blob
-                                        let blob_val: rusqlite::Result<Option<Vec<u8>>> = row.get(i);
+                                        let blob_val: rusqlite::Result<Option<Vec<u8>>> =
+                                            row.get(i);
                                         match blob_val {
                                             Ok(Some(b)) => {
                                                 let hex = hex::encode(b);
@@ -444,13 +445,19 @@ impl RestoreManager {
         self.db.transaction(|tx| {
             // Drop all tables except schema_version
             let tables = vec![
-                "collections", "evidence", "observations", "relationships", 
-                "entities", "sources", "investigations", "schema_version"
+                "collections",
+                "evidence",
+                "observations",
+                "relationships",
+                "entities",
+                "sources",
+                "investigations",
+                "schema_version",
             ];
             for table in tables {
                 tx.execute(&format!("DROP TABLE IF EXISTS {}", table), [])?;
             }
-            
+
             // Now execute the dump
             tx.execute_batch(&sql)?;
             Ok(())

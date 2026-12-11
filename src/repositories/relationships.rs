@@ -4,7 +4,7 @@ use crate::database::Database;
 use crate::error::{Error, Result};
 use crate::repositories::investigations::{PaginatedResult, Pagination, SortOrder};
 use indexmap::IndexMap;
-    use mcore::intelligence::attribute::{Attribute, AttributeValue};
+use mcore::intelligence::attribute::{Attribute, AttributeValue};
 use mcore::intelligence::entity::{Entity, EntityType};
 use mcore::intelligence::relationship::{Relationship, RelationshipType};
 use mcore::types::identifiers::{
@@ -593,12 +593,12 @@ fn json_to_attribute_value(value: &Value) -> Option<AttributeValue> {
     }
 }
 
-    #[cfg(test)]
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::config::StoreConfig;
     use crate::database::Database;
-    use crate::repositories::{investigations::Investigation, RepositoryAccess};
+    use crate::repositories::{RepositoryAccess, investigations::Investigation};
     use mcore::intelligence::attribute::AttributeValue;
     use mcore::intelligence::entity::{Entity, EntityType};
     use mcore::intelligence::relationship::{Relationship, RelationshipType};
@@ -623,11 +623,7 @@ mod tests {
         let source_entity = EntityId::new();
         let target_entity = EntityId::new();
 
-        let inv = Investigation::builder()
-            .id(inv_id)
-            .name("Test Investigation")
-            .build()
-            .unwrap();
+        let inv = Investigation::builder().id(inv_id).name("Test Investigation").build().unwrap();
         db.investigations().create(inv).unwrap();
 
         let source_ent = Entity::builder()

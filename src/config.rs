@@ -345,7 +345,8 @@ mod tests {
 
         // Test with non-existent parent directory
         let nonexistent_path = temp_dir.path().join("nonexistent").join("test.db");
-        let config2 = StoreConfig::new().database_path(&nonexistent_path).evidence_path(&evidence_path);
+        let config2 =
+            StoreConfig::new().database_path(&nonexistent_path).evidence_path(&evidence_path);
         let result2 = config2.validate();
         assert!(result2.is_err());
     }

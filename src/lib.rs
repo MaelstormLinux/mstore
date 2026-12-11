@@ -228,7 +228,7 @@ impl Clone for Store {
     }
 }
 
-    #[cfg(test)]
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::config::StoreConfig;
