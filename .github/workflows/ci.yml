@@ -350,7 +350,7 @@ jobs:
 
       - name: Install system dependencies
         run: |
-          pacman -Sy --noconfirm base-devel git sqlite openssl pkg-config
+          pacman -Sy --noconfirm base-devel git sqlite openssl pkg-config zip
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
