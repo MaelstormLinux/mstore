@@ -3,9 +3,6 @@
 allow = [
     "MIT",
     "Apache-2.0",
-    "BSD-2-Clause",
-    "BSD-3-Clause",
-    "ISC",
     "Unlicense",
     "0BSD",
     "Zlib",
@@ -30,8 +27,13 @@ unknown-registry = "deny"
 # Vulnerability database to use
 db-urls = ["https://github.com/RustSec/advisory-db.git"]
 
-# Severity levels to ignore
-ignore = []
+# Ignore unmaintained advisories for crates with no safe upgrade path
+ignore = [
+    # chrono is unmaintained - no safe upgrade available (RUSTSEC-2026-0543)
+    "RUSTSEC-2026-0543",
+    # proc-macro-error2 is unmaintained - no safe upgrade available (RUSTSEC-2026-0173)
+    "RUSTSEC-2026-0173",
+]
 
 # Path to optional advisory database
 # path = "path/to/advisory-db"
