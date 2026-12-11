@@ -14,19 +14,6 @@ allow = [
     "Apache-2.0 WITH LLVM-exception",
 ]
 
-# Deny copyleft licenses that could be problematic
-deny = [
-    "GPL-2.0",
-    "GPL-3.0",
-    "LGPL-2.1",
-    "LGPL-3.0",
-    "AGPL-3.0",
-]
-
-[licenses.allow-osi-unknown]
-# Allow licenses not recognized by OSI but commonly used
-allow = true
-
 [bans]
 # Ban specific crates if needed
 # deny = ["crate-name"]
@@ -37,12 +24,11 @@ highlight = "all"
 
 [sources]
 # Only allow crates.io
-allow-unknown-registry = false
+unknown-registry = "deny"
 
 [advisories]
 # Vulnerability database to use
-db = "rustsec"
-db-path = ""
+db-urls = ["https://github.com/RustSec/advisory-db.git"]
 
 # Severity levels to ignore
 ignore = []
